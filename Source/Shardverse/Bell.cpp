@@ -1,5 +1,15 @@
 #include "Bell.h"
+#include "Region.h"
+#include "Components/PointLightComponent.h"
+#include "Misc/PackageName.h"
+#include "TimerManager.h"
+#include "Engine/Texture2D.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/BoxComponent.h"
+#include "NiagaraSystem.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
@@ -40,7 +50,10 @@ const FLinearColor Gold(.97, .52, .09), Teal(.03, .42, .42), Ink(.02, .045, .105
 UStaticMeshComponent *Shape(AActor *Owner, const TCHAR *Kind, FVector Pos, FVector Size, FLinearColor Tint,
                             bool Solid = false)
 {
-    auto *Part = NewObject<UStaticMeshComponent>(Owner);
+    const FName Key=Solid ? FName(*FString::Printf(TEXT("Collision_%s_%d_%d_%d"),Kind,
+        int32(FMath::RoundToInt(Pos.X)),int32(FMath::RoundToInt(Pos.Y)),int32(FMath::RoundToInt(Pos.Z)))) : NAME_None;
+    auto *Part = NewObject<UStaticMeshComponent>(Owner,Key);
+    if(Solid) Part->SetNetAddressable();
     Part->SetupAttachment(Owner->GetRootComponent());
     if(Solid) Part->SetMobility(EComponentMobility::Static);
     Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *(FString(TEXT("/Engine/BasicShapes/")) + Kind)));
@@ -73,80 +86,114 @@ UMaterialInterface* Finish(const TCHAR* Name)
 #include "Coast.inl"
 void Village(UWorld *W)
 {
-    auto *Land = W->SpawnActor<AActor>();
+    FActorSpawnParameters Params;
+    Params.Name=TEXT("BellwaterTerrain");
+    auto *Land = W->SpawnActor<AActor>(Params);
+    Land->SetNetAddressable();
     auto *Base = NewObject<USceneComponent>(Land);
     Land->SetRootComponent(Base);
     Base->SetMobility(EComponentMobility::Static);
     Base->RegisterComponent();
     DressCoast(Land);
+    Market(Land);
     auto Box = [&](FVector P, FVector S, FLinearColor C, bool Hit = true) { auto* Part=Shape(Land, TEXT("Cube"), P, S, C, Hit);
         if(W->GetNetMode()!=NM_DedicatedServer && S.Y<10000)
             Part->SetMaterial(0,Finish(S.X==8000?TEXT("Meadow"):S.X==7100?TEXT("Lane"):S.Z==1100?TEXT("Pier"):C==Foam?TEXT("Block"):TEXT("Timber"))); };
-    auto Round = [&](FVector P, FVector S, FLinearColor C, bool Hit = false) {
-        auto* Part=Shape(Land, TEXT("Cylinder"), P, S, C, Hit);
-        if(S.X==740 && W->GetNetMode()!=NM_DedicatedServer) Part->SetMaterial(0,Finish(TEXT("Wall")));
-    };
-    for(double S:{-1.,1.}){
-        for(int K=0;K<8;K++){
-            const double H=300+240*FMath::Sin(K*1.34);
-            Shape(Land,TEXT("Sphere"),{-900.+K*925,S*(2050+180*FMath::Sin(K*1.8)),-135},{1860,1470,490+H},{.19,.31,.115},true);
-        }
-        for(int K=0;K<5;K++){
-            const double X=-740.+1520*K;
-            Shape(Land,TEXT("Cylinder"),{X,S*635,166},{56,56,380},Clay,true)->SetVisibility(false);
-        }
+    for(const TCHAR* Name:{TEXT("Headland"),TEXT("Reach")}){
+        const FString Path=FString::Printf(TEXT("/Game/Bellwater/%s/StaticMeshes/%s"),Name,Name);
+        auto* Terrain=NewObject<UStaticMeshComponent>(Land,FName(Name));
+        Terrain->SetNetAddressable();
+        Terrain->SetupAttachment(Base);
+        Terrain->SetMobility(EComponentMobility::Static);
+        Terrain->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        Terrain->SetCollisionProfileName(TEXT("BlockAll"));
+        Terrain->RegisterComponent();
     }
-    Box({2000, 0, -100}, {8000, 6000, 200}, {.29, .38, .14});
-    Box({0, 0, -240}, {55000, 55000, 50}, {.025, .27, .39}, false);
-    Box({2000, 0, 1}, {7100, 620, 2}, {.62, .48, .31}, false);
+    for(double S:{-1.,1.})
+        for(int K=0;K<5;K++)
+            Shape(Land,TEXT("Cylinder"),{-740.+1520*K,S*635,166},{56,56,380},Clay,true)->SetVisibility(false);
+    if(W->GetNetMode()!=NM_DedicatedServer)
+    {
+        auto* Ocean=Shape(Land,TEXT("Plane"),{0,0,-215},{490000,490000,1},{.015,.115,.153});
+        const TCHAR* Waves=TEXT("/Game/FC_Coastal_Landscape/Ocean/Materials/MI_Ocean");
+        if(FPackageName::DoesPackageExist(Waves))
+            Ocean->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,Waves));
+        Ocean->SetCastShadow(false);
+        Shape(Land,TEXT("Plane"),{0,0,-250},{490000,490000,1},{.014,.14,.175})->SetCastShadow(false);
+    }
+    // A fixed landing spans the slope to the first disappearing stone.
+    Box({2000, 0, 1}, {7100, 620, 2}, {.62, .48, .31}, true);
+    Box({5760,0,-67},{485,410,134},Foam);
     for (int I : {-1, 1})
     {
         Box({4000, I * 440., 550}, {170, 170, 1100}, Foam);
-        for (int J = 0; J < 3; ++J)
-        {
-            FVector P(1500. * J - 500, I * (1080. + J * 180), 0);
-            Round(P + FVector(0, 0, 210), {740, 740, 420}, Foam, true);
-            if(W->GetNetMode()!=NM_DedicatedServer)
-                Shape(Land, TEXT("Cone"), P + FVector(0, 0, 585), {965, 965, 350}, Teal)->SetMaterial(0,Finish(TEXT("Roof")));
-            Box(P + FVector(0, -I * 362, 110), {140, 28, 220}, Ink, false);
-            for (int K = 0; K < 3; ++K)
-            {
-                Box(P + FVector(0, -I * 381, 35 + K * 45), {170, 12, 22}, Clay, false);
-                Round(P + FVector(0, 0, 142 + K * 28), {745, 745, 5}, Teal);
-            }
-            Box(P + FVector(0, -I * 363, 317), {95, 24, 145}, Ink, false);
-            Box(P + FVector(0, -I * 404, 244), {160, 120, 12}, Clay, false);
-            for (int K : {-1, 1})
-                Round(P + FVector(K * 185, -I * 316, 170), {65, 65, 100}, Gold);
-        }
         for (int J = 0; J < 12; ++J)
         {
             FVector P(J * 620. - 1550, I * (2190. + 280 * FMath::Sin(J * 2.)), 0);
-            Round(P + FVector(0, 0, 320), {65, 65, 640}, Clay, true);
+            Shape(Land,TEXT("Cylinder"),P+FVector(0,0,300),{54,54,600},Clay,true)->SetVisibility(false);
 
         }
     }
     Box({4000, 0, 1100}, {200, 1100, 150}, Foam);
     if(W->GetNetMode()!=NM_DedicatedServer)
         Ornament(Land,TEXT("Toll"),{4000,0,611});
-    auto *Sun = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 2500), FRotator(-24, -123, 0));
-    Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sun->GetLightComponent()->SetLightColor({1, .78, .55});
-    Sun->GetLightComponent()->SetIntensity(5.8f);
-    auto *Fog = W->SpawnActor<AExponentialHeightFog>();
-    Fog->GetComponent()->SetMobility(EComponentMobility::Movable);
-    Fog->GetComponent()->SetFogDensity(.024f);
-    Fog->GetComponent()->SetFogInscatteringColor({.44, .61, .72});
-    if(W->GetNetMode()!=NM_DedicatedServer){
-        if(auto* SkyClass=LoadClass<AActor>(nullptr,TEXT("/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C")))
-            W->SpawnActor<AActor>(SkyClass,FVector::ZeroVector,FRotator::ZeroRotator);
-    }
-    auto *Sky = W->SpawnActor<ASkyLight>();
-    Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sky->GetLightComponent()->SetIntensity(1.4f);
-    Sky->GetLightComponent()->RecaptureSky();
 }
 } // namespace
+
+void ATideState::UpdateSky()
+{
+    if(!Sun || !Sky || !Fog) return;
+    const auto C=Coast::Climate(ClockOrigin+GetServerWorldTimeSeconds());
+    const float Day=Coast::Ease(-.12,.28,C.Light);
+    const float Warm=1-Coast::Ease(.07,.65,FMath::Abs(C.Light));
+    const float Cloud=C.Storm;
+    const FLinearColor Fire(1,.46,.18),Clear(1,.91,.77),Blue(.34,.51,.95);
+    const FLinearColor Tint=FMath::Lerp(Blue,FMath::Lerp(Clear,Fire,Warm),Day);
+    const FRotator Angle(-FMath::Max(4.,FMath::Abs(C.Light)*52),-123+(C.Hour-8)*12,0);
+    Sun->SetActorRotation(Angle);
+    Sun->GetLightComponent()->SetLightColor(Tint);
+    Sun->GetLightComponent()->SetIntensity((.42f+Day*5.9f)*(1-.76f*Cloud));
+    Sky->GetLightComponent()->SetIntensity(.42f+Day*.93f);
+    Sky->GetLightComponent()->SetLightColor(FMath::Lerp(Blue,FLinearColor::White,Day));
+    const FLinearColor Haze=FMath::Lerp(FLinearColor(.019,.036,.091),FLinearColor(.45,.66,.78),Day)*(.95-.42*Cloud);
+    Fog->GetComponent()->SetFogDensity(.011+.034*Cloud+.063*C.Mist);
+    Fog->GetComponent()->SetFogInscatteringColor(Haze);
+    if(Dome){
+        Dome->SetVectorParameterValue(TEXT("Horizon color"),Haze);
+        Dome->SetVectorParameterValue(TEXT("Zenith Color"),FMath::Lerp(FLinearColor(.003,.008,.028),FLinearColor(.027,.17,.43),Day));
+        Dome->SetVectorParameterValue(TEXT("Cloud color"),Haze*1.4f);
+        Dome->SetScalarParameterValue(TEXT("Cloud opacity"),.34f+Cloud*1.5f);
+        Dome->SetScalarParameterValue(TEXT("Cloud speed"),.38f+Cloud*2.1f);
+        Dome->SetScalarParameterValue(TEXT("Stars brightness"),(1-Day)*(1-Cloud)*2.3f);
+        Dome->SetScalarParameterValue(TEXT("Sun brightness"),Day*(1-Cloud)*4);
+        Dome->SetVectorParameterValue(TEXT("Light direction"),FLinearColor(-Angle.Vector()));
+    }
+    for(auto Lamp:Lanterns) Lamp->SetIntensity(35+5600*(1-Day+Cloud*.26f));
+}
+
+// Camera-local rain never spawns replicated actors or consumes server ticks.
+void ATideState::ShowRain()
+{
+    const float Seconds=GetServerWorldTimeSeconds();
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    if(!Rain || !PC || !PC->PlayerCameraManager) return;
+    const auto Storm=Coast::Climate(ClockOrigin+Seconds).Storm;
+    Rain->SetVisibility(Storm>.28);
+    if(Storm<=.28) return;
+    const FVector Origin=PC->PlayerCameraManager->GetCameraLocation();
+    TArray<FTransform> Drops;
+    Drops.Reserve(350);
+    FRandomStream Seed(5901);
+    for(int I=0;I<350;I++){
+        float Z=FMath::Fmod(Seconds*1120+Seed.FRand()*1300,1300.f);
+        FVector Offset(Seed.FRandRange(-900,900)+.18*Z,Seed.FRandRange(-900,900),840-Z);
+        const double Radius=.0048*Storm;
+        Drops.Emplace(FRotator(10,0,0),Origin+Offset,FVector(Radius,Radius,.21*Storm));
+    }
+    if(!Rain->GetInstanceCount()) Rain->AddInstances(Drops,false,true);
+    else Rain->BatchUpdateInstancesTransforms(0,Drops,true,true,true);
+}
+
 AQuayCrate::AQuayCrate()
 {
     bReplicates=true;
@@ -194,7 +241,7 @@ void ABellMode::BeginPlay()
     Super::BeginPlay();
     // Chaos runs the crates on the authority and movement replicates to visitors.
     for (int I=0;I<8;I++){
-        GetWorld()->SpawnActor<AQuayCrate>(FVector(560+I*495,I%3?278:-264,90),FRotator(0,17*I,0));
+        GetWorld()->SpawnActor<AQuayCrate>(FVector(920+I*512,I%4<2?296:-282,90),FRotator(0,17*I,0));
     }
     for (int I = 0; I < 5; ++I)
     {
@@ -216,43 +263,129 @@ void ATideState::BeginPlay()
         FString Saved;
         if (FFileHelper::LoadFileToString(Saved,*SavePath()))
         {
-            int Count=-1, Choice=-1;
             TArray<FString> Parts;
-            if (Saved.ParseIntoArrayWS(Parts)==3 && Parts[0]==TEXT("Bellwater1") && LexTryParseString(Count,*Parts[1]) && LexTryParseString(Choice,*Parts[2]) &&
-                Count>=0 && Count<=3 && Choice>=0 && Choice<=2 && (!Choice || Count==3))
-            {
-                Shards=Count; Verdict=Choice;
-                UE_LOG(LogTemp,Display,TEXT("Bellwater restored %d %d"),Shards,Verdict);
+            int N=Saved.ParseIntoArrayWS(Parts);
+            const bool Legacy=N==3 && Parts[0]==TEXT("Bellwater1");
+            auto Digit=[&](int I){return Parts[I].Len()==1 && Parts[I].IsNumeric()?FCString::Atoi(*Parts[I]):-1;};
+            if((Legacy || (N==4 && Parts[0]==TEXT("Bellwater2"))) &&
+               Tide::ValidHistory(Digit(1),Digit(2),Legacy?0:Digit(3))){
+                Shards=Digit(1); Verdict=Digit(2); Names=Legacy?0:Digit(3);
+                UE_LOG(LogTemp,Display,TEXT("Bellwater restored %d %d %d"),Shards,Verdict,Names);
             }
             else { bSaveFailure=true; UE_LOG(LogTemp,Error,TEXT("Invalid Bellwater save. Preserving file.")); }
         }
     }
+    if(HasAuthority()){
+        // A shard day lasts 48 minutes. Keep phase across restarts and replicate only the epoch.
+        ClockOrigin=double(FDateTime::UtcNow().ToUnixTimestamp()%2880)-GetServerWorldTimeSeconds();
+#if !UE_BUILD_SHIPPING
+        float Hour;
+        if(FParse::Value(FCommandLine::Get(),TEXT("BellHour="),Hour))
+            ClockOrigin=FMath::Fmod(Hour+16.f,24.f)*120.;
+#endif
+    }
     Village(GetWorld());
-    auto Group = [this]() {
-        auto *A = GetWorld()->SpawnActor<AActor>();
+    if(GetNetMode()!=NM_DedicatedServer){
+        auto* W=GetWorld();
+        Sun=W->SpawnActor<ADirectionalLight>();
+        Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+        Fog=W->SpawnActor<AExponentialHeightFog>();
+        Fog->GetComponent()->SetMobility(EComponentMobility::Movable);
+        Fog->GetComponent()->SetVolumetricFog(true);
+        if(auto* Type=LoadClass<AActor>(nullptr,TEXT("/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C")))
+            if(auto* Sphere=W->SpawnActor<AActor>(Type,FVector::ZeroVector,FRotator::ZeroRotator))
+                if(auto* Mesh=Sphere->FindComponentByClass<UStaticMeshComponent>())
+                    Dome=Mesh->CreateDynamicMaterialInstance(0);
+        Sky=W->SpawnActor<ASkyLight>();
+        Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+        // GameState is hidden by default. Local light and rain components need a visible owner.
+        auto* Atmosphere=W->SpawnActor<AActor>();
+        for(int Side:{-1,1})for(int I=Side>0?3:12;I<72;I+=19){
+            auto* Lamp=NewObject<UPointLightComponent>(Atmosphere);
+            Lamp->SetMobility(EComponentMobility::Movable);
+            Lamp->SetWorldLocation({I*102.-1500,Side*353.,214});
+            Lamp->SetLightColor({1,.42,.12});
+            Lamp->SetAttenuationRadius(590);
+            Lamp->SetCastShadows(false);
+            Lamp->RegisterComponent();
+            Lanterns.Add(Lamp);
+        }
+        Rain=NewObject<UInstancedStaticMeshComponent>(Atmosphere);
+        Rain->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube")));
+        Rain->SetCastShadow(false);
+        Rain->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Rain->SetCanEverAffectNavigation(false);
+        Rain->RegisterComponent();
+        FTimerHandle Drizzle;
+        W->GetTimerManager().SetTimer(Drizzle,this,&ATideState::ShowRain,1.f/30,true);
+        UpdateSky();
+        Sky->GetLightComponent()->RecaptureSky();
+        FTimerHandle Handle;
+        W->GetTimerManager().SetTimer(Handle,this,&ATideState::UpdateSky,.5f,true);
+    }
+    auto Group = [this](FName Name) {
+        FActorSpawnParameters Params;
+        Params.Name=Name;
+        auto *A = GetWorld()->SpawnActor<AActor>(Params);
+        A->SetNetAddressable();
         auto *B = NewObject<USceneComponent>(A);
         A->SetRootComponent(B);
         B->SetMobility(EComponentMobility::Static);
         B->RegisterComponent();
         return A;
     };
-    Causeway = Group();
-    Flood = Group();
+    Causeway = Group(TEXT("BellwaterCauseway"));
+    Flood = Group(TEXT("BellwaterFlood"));
     for (int I = 0; I < 14; ++I)
     {
-        Shape(Causeway, TEXT("Cube"), {6100. + I * 200, 0, -35}, {201, 380, 70}, Foam, true);
+        auto* Paver=Shape(Causeway, TEXT("Cube"), {6100. + I * 200, 0, -35}, {201, 380, 70}, Foam, true);
+        if(GetNetMode()!=NM_DedicatedServer) Paver->SetMaterial(0,Finish(TEXT("Block")));
         Shape(Causeway, TEXT("Cylinder"), {6100. + I * 200, 0, 1}, {36. + I * 3, 36. + I * 3, 3}, Gold);
     }
-    Shape(Flood, TEXT("Cube"), {1800, 0, 19}, {7800, 5950, 30}, Teal);
-    auto *Ruins = Group();
-    Shape(Ruins, TEXT("Cylinder"), {9500, 0, -120}, {1750, 1750, 240}, Ink, true);
+    if(GetNetMode()!=NM_DedicatedServer){
+        auto* Surface=Shape(Flood,TEXT("Plane"),{1800,0,34},{7800,5950,1},Teal);
+        Surface->SetMaterial(0,Finish(TEXT("Inundation")));
+        Surface->SetCastShadow(false);
+    }
+    auto *Ruins = Group(TEXT("BellwaterRuins"));
+    auto* Wharf=Shape(Ruins, TEXT("Cylinder"), {9500, 0, -120}, {1750, 1750, 240}, Ink, true);
+    if(GetNetMode()!=NM_DedicatedServer) Wharf->SetMaterial(0,Finish(TEXT("Wall")));
     for (int I : {-1, 1})
     {
-        Shape(Ruins, TEXT("Cube"), {9500, I * 305., 270}, {115, 115, 540}, Foam, true);
+        auto* Post=Shape(Ruins, TEXT("Cube"), {9500, I * 305., 270}, {115, 115, 540}, Foam, true);
+        if(GetNetMode()!=NM_DedicatedServer) Post->SetMaterial(0,Finish(TEXT("Pier")));
         Shape(Ruins, TEXT("Cylinder"), {9500, I * 305., 565}, {165, 165, 70}, Gold);
     }
-    Shape(Ruins, TEXT("Cube"), {9500, 0, 645}, {125, 780, 100}, Foam, true);
+    auto* Header=Shape(Ruins,TEXT("Cube"),{9500,0,645},{125,780,100},Foam,true);
+    if(GetNetMode()!=NM_DedicatedServer) Header->SetMaterial(0,Finish(TEXT("Timber")));
+    Memorial=Group(TEXT("BellwaterMemorial"));
+    if(GetNetMode()!=NM_DedicatedServer){
+        // The owner of the well and the last ferryman occupy opposite shores.
+        for(int I=0;I<2;I++){
+            auto* Keeper=NewObject<USkeletalMeshComponent>(Ruins);
+            Keeper->SetupAttachment(Ruins->GetRootComponent());
+            Keeper->SetRelativeLocationAndRotation(I?FVector(9260,-224,0):FVector(1770,-360,0),FRotator(0,I?45:0,0));
+            Keeper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Keeper->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr,I?
+                TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"):TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple")));
+            Keeper->RegisterComponent();
+            Keeper->PlayAnimation(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")),true);
+            for(int J=0;J<Keeper->GetNumMaterials();J++)
+                if(auto* M=Keeper->CreateDynamicMaterialInstance(J))
+                    M->SetVectorParameterValue(TEXT("Paint Tint"),J?Gold:I?Ink:Clay);
+        }
+        for(int I=0;I<15;I++){
+            const double Phase=2*PI*I/15.;
+            auto* Light=Ornament(Memorial,TEXT("Echo"),{4000+264*FMath::Cos(Phase),264*FMath::Sin(Phase),392+38*FMath::Sin(Phase*3)});
+            Light->SetRelativeScale3D(FVector(.39));
+        }
+    }
     OnTide();
+}
+FVector ATideState::Witness() const
+{
+    if(Names) return {4000,0,96};
+    return Verdict==1?FVector(1770,-360,96):FVector(9260,-224,96);
 }
 FString ATideState::SavePath() const
 {
@@ -264,13 +397,13 @@ void ATideState::Persist()
     if(!HasAuthority() || bSaveFailure) return;
     const FString Path=SavePath(), Temp=Path+TEXT(".next");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
-    if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("Bellwater1 %d %d"),Shards,Verdict),*Temp)
+    if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("Bellwater2 %d %d %d"),Shards,Verdict,Names),*Temp)
         || !IFileManager::Get().Move(*Path,*Temp,true))
     {
         bSaveFailure=true;
         UE_LOG(LogTemp,Error,TEXT("Could not save Bellwater."));
     }
-    else UE_LOG(LogTemp,Display,TEXT("Bellwater saved %d %d"),Shards,Verdict);
+    else UE_LOG(LogTemp,Display,TEXT("Bellwater saved %d %d %d"),Shards,Verdict,Names);
 }
 void ATideState::OnTide()
 {
@@ -279,12 +412,15 @@ void ATideState::OnTide()
     Causeway->SetActorHiddenInGame(Verdict == 1);
     Causeway->SetActorEnableCollision(Verdict != 1);
     Flood->SetActorHiddenInGame(Verdict != 2);
+    if(Memorial) Memorial->SetActorHiddenInGame(Names!=2);
 }
 void ATideState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ATideState, ClockOrigin);
     DOREPLIFETIME(ATideState, Verdict);
     DOREPLIFETIME(ATideState, Shards);
+    DOREPLIFETIME(ATideState, Names);
     DOREPLIFETIME(ATideState, bSaveFailure);
 }
 ATidekeeper::ATidekeeper()
@@ -321,6 +457,7 @@ void ATidekeeper::BeginPlay()
         return;
     }
     if(GetNetMode()==NM_DedicatedServer) return;
+    Impact=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/Variant_Combat/VFX/NS_Damage"));
     auto* Rig=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"));
     auto* Locomotion=LoadClass<UAnimInstance>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C"));
     if(!Rig || !Locomotion){
@@ -386,6 +523,29 @@ void ATidekeeper::Controls()
     if (!PC)
         return;
 #if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellSurvey"))){
+        auto* State=GetWorld()->GetGameState<ATideState>();
+        const double Now=GetWorld()->GetTimeSeconds();
+        if(!State || Now<NextTest) return;
+        if(SurveyStep>=10){ PC->ConsoleCommand(TEXT("quit")); return; }
+        if(SurveyStep%2==0){
+            const int N=SurveyStep/2;
+            const double Hours[]={8,23,11,9,8};
+            const double X[]={0,0,0,-1160,89},Y[]={0,0,0,Coast::Ridge(-1160),0};
+            State->ClockOrigin=FMath::Fmod(Hours[N]+16.,24.)*120.-Now;
+            State->UpdateSky();
+            const double Z=N==3?Coast::Height(X[N],Y[N])*100:0;
+            SetActorLocation({100*X[N],100*Y[N],Z+160},false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-9,N==3?-24:0,0));
+            NextTest=Now+(N==0?24.f:7.f);
+        }else{
+            UE_LOG(LogTemp,Display,TEXT("Survey %d at %s"),SurveyStep/2,*GetActorLocation().ToString());
+            FScreenshotRequest::RequestScreenshot(true);
+            NextTest=Now+1.5;
+        }
+        ++SurveyStep;
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("BellCapture")) && !bCaptured && GetWorld()->GetTimeSeconds()>9)
     {
         bCaptured=true;
@@ -400,13 +560,23 @@ void ATidekeeper::Controls()
         const float T=GetWorld()->GetTimeSeconds();
         if(T<NextTest) return;
         if(Shared->Verdict){
-            UE_LOG(LogTemp,Display,TEXT("Bellwater client observed verdict %d"),Shared->Verdict);
+            if(Shared->Names<2 && FParse::Param(FCommandLine::Get(),TEXT("BellJourney"))){
+                const FVector Aim=Shared->Witness()-GetActorLocation();
+                if(T>=NextLog){
+                    NextLog=T+3;
+                    UE_LOG(LogTemp,Display,TEXT("Journey step %d at %s"),Shared->Names,*GetActorLocation().ToString());
+                }
+                if(Aim.Size()<=290){Invoke(6,nullptr);NextTest=T+.35f;}
+                else AddMovementInput(FVector(Aim.X,FMath::Abs(Aim.X)>380?-GetActorLocation().Y:Aim.Y,0).GetSafeNormal(),1);
+                return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Bellwater client observed verdict %d names %d"),Shared->Verdict,Shared->Names);
             NextTest=T+60; return;
         }
         if(School!=Tide::Rift){ Invoke(13,nullptr); NextTest=T+.4f; return; }
         if(Shared->Shards>=3){
             if(GetActorLocation().X<3750) AddMovementInput(FVector::ForwardVector,1);
-            else {Invoke(5,nullptr);NextTest=T+.3f;}
+            else {Invoke(FParse::Param(FCommandLine::Get(),TEXT("BellRing"))?4:5,nullptr);NextTest=T+.3f;}
             return;
         }
         ATidekeeper* Target=nullptr;
@@ -463,6 +633,7 @@ void ATidekeeper::Controls()
                               (School == Tide::Blades || School == Tide::Rift || !FocusUnit || FocusUnit->bWisp)
                           ? this
                           : FocusUnit.Get());
+    if (Tap(EKeys::E)) Invoke(6,nullptr);
     if (Tap(EKeys::R))
         Invoke(4, nullptr);
     if (Tap(EKeys::T))
@@ -485,6 +656,15 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
             Recovery.Last = -1;
             Marked = nullptr;
             Linked = nullptr;
+        }
+        return;
+    }
+    if(Slot==6){
+        if(Tide::ReadName(GS->Verdict,GS->Names,FVector::Dist(GetActorLocation(),GS->Witness()))){
+            ++GS->Names;
+            GS->OnTide();
+            GS->Persist();
+            GS->ForceNetUpdate();
         }
         return;
     }
@@ -537,6 +717,8 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
 void ATidekeeper::Flash_Implementation(int32 Slot, ATidekeeper *Unit)
 {
     if(!Unit || GetNetMode()==NM_DedicatedServer) return;
+    if(!Tide::Friendly(School,Slot) && Impact)
+        UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),Impact,Unit->GetActorLocation());
     if(School==Tide::Blades){
         SlashStart=GetWorld()->GetTimeSeconds();
         SlashHand=Slot%2;
@@ -663,25 +845,64 @@ void ABellHUD::DrawHUD()
             Face->LegacyFontSize=12;
         }
     }
-    const FLinearColor Back=FLinearColor::FromSRGBColor(FColor(10,16,36,207));
-    const FLinearColor TextGold=FLinearColor::FromSRGBColor(FColor(246,216,152));
-    const FLinearColor TextIvory=FLinearColor::FromSRGBColor(FColor(255,241,204));
+    static const TCHAR* Symbols[]={
+        TEXT("rune_sword"),TEXT("ice_spear"),TEXT("anvil_impact"),TEXT("double_shot"),
+        TEXT("apple_seeds"),TEXT("lightning_branches"),TEXT("heavy_rain"),TEXT("vine_whip"),
+        TEXT("sewing_needle"),TEXT("magic_swirl"),TEXT("heart_bottle"),TEXT("hood"),
+        TEXT("target_shot"),TEXT("implosion"),TEXT("marrow_drain"),TEXT("sunrise"),
+        TEXT("crossed_swords"),TEXT("lightning_tree"),TEXT("lotus_flower"),TEXT("vortex"),TEXT("crystal_growth"),TEXT("compass")
+    };
+    if(Runes.IsEmpty()){
+        for(auto* Id:Symbols)
+            Runes.Add(LoadObject<UTexture2D>(nullptr,*(FString(TEXT("/Game/Bellwater/Runes/"))+Id)));
+    }
+    const FLinearColor Back(.004,.009,.022,.9), Rim(.53,.32,.12), TextGold(.96,.69,.33), TextIvory(.99,.91,.75);
+    const FLinearColor Hue[]={{1,.52,.1},{.26,.76,1},{.31,.99,.69},{.82,.45,1}};
     auto LabelText=[&](const FString& Text,FLinearColor Color,float X,float Y){
         DrawText(Text,Color,X,Y,Face);
     };
-    if(GS->bSaveFailure) LabelText(TEXT("World progress could not be saved"),Coral,20,H-50);
-    auto Frame = [&](ATidekeeper *U, float X, float Y, const FString &Label) {
-        DrawRect(Back, X, Y, 198, 54);
-        LabelText(FString::Printf(TEXT("%s    %d"), *Label, U->Health), TextIvory, X + 8, Y + 5);
-        DrawRect(U->bWisp ? Coral : Teal, X + 8, Y + 26, 182.f * U->Health / (U->bWisp ? 75 : 100), 9);
-        if (!U->bWisp)
-            DrawRect({.15, .45, 1}, X + 8, Y + 40, 1.82f * U->Energy, 4);
+    auto Center=[&](const FString& Text,FLinearColor Color,float X,float Y){
+        float Width,Height;
+        GetTextSize(Text,Width,Height,Face);
+        LabelText(Text,Color,X-Width*.5f,Y);
     };
-    Frame(P, 20, 20, FString(UTF8_TO_TCHAR(Tide::Titles[P->School])));
+    auto Glyph=[&](int I,float X,float Y,float Size,FLinearColor Tint){
+        if(Runes.IsValidIndex(I) && Runes[I])
+            DrawTexture(Runes[I],X,Y,Size,Size,0,0,1,1,Tint);
+    };
+    auto Jewel=[&](float X,float Y,float R,FLinearColor Tint){
+        DrawLine(X-R,Y,X,Y-R,Tint,1.5);
+        DrawLine(X,Y-R,X+R,Y,Tint,1.5);
+        DrawLine(X+R,Y,X,Y+R,Tint,1.5);
+        DrawLine(X,Y+R,X-R,Y,Tint,1.5);
+    };
+    auto Panel=[&](float X,float Y,float L,float D){
+        DrawRect(Back,X,Y,L,D);
+        DrawRect(Rim,X,Y,L,1);
+        DrawRect(Rim,X,Y+D-1,L,1);
+        for(float Edge:{X,X+L-1}){
+            DrawRect(Rim,Edge,Y,1,D);
+            for(float V:{Y,Y+D-1})Jewel(Edge,V,2,TextGold);
+        }
+    };
+    if(GS->bSaveFailure) Center(TEXT("World progress could not be saved"),Coral,W/2,91);
+    auto Frame = [&](ATidekeeper *U, float X, float Y, const FString &Label) {
+        Panel(X,Y,241,57);
+        const auto Tint=U->bWisp?Coral:TextGold;
+        Jewel(X+29,Y+28,25,Rim);
+        Glyph(U->bWisp?20:16+U->School,X+15,Y+14,28,Tint);
+        LabelText(Label,TextIvory,X+61,Y+6);
+        Center(FString::FromInt(U->Health),Tint,X+218,Y+6);
+        DrawRect({.055,.06,.09},X+61,Y+27,166,10);
+        DrawRect(U->bWisp?Coral:Teal,X+61,Y+27,166.f*U->Health/(U->bWisp?75:100),10);
+        DrawRect({1,1,1,.24},X+61,Y+27,166.f*U->Health/(U->bWisp?75:100),2);
+        if(!U->bWisp) DrawRect({.126,.347,.91},X+61,Y+41,1.66f*U->Energy,5);
+    };
+    Frame(P,24,23,FString(UTF8_TO_TCHAR(Tide::Titles[P->School])));
     if (IsValid(P->FocusUnit.Get()))
     {
         auto *U = P->FocusUnit.Get();
-        Frame(U, 226, 20, U->bWisp ? TEXT("Salt echo") : TEXT("Companion"));
+        Frame(U, W/2-120, 23, U->bWisp ? TEXT("Salt echo") : TEXT("Companion"));
         FVector2D Pos;
         if (PlayerOwner->ProjectWorldLocationToScreen(U->GetActorLocation() + FVector(0, 0, 106), Pos, true))
             DrawText(TEXT("v"), TextGold, Pos.X - 6, Pos.Y, nullptr, 1.7);
@@ -699,33 +920,43 @@ void ABellHUD::DrawHUD()
     int Row = 0;
     for (TActorIterator<ATidekeeper> It(GetWorld()); It; ++It)
         if (*It != P && !It->bWisp)
-            Frame(*It, 20, 82 + 58 * Row++, FString(UTF8_TO_TCHAR(Tide::Titles[It->School])));
+            Frame(*It, 24, 90 + 65 * Row++, FString(UTF8_TO_TCHAR(Tide::Titles[It->School])));
     float Now = GS->GetServerWorldTimeSeconds();
     for (int I = 0; I < 4; ++I)
     {
         const auto &S = Tide::Book[P->School][I];
-        float X = W / 2 - 188 + 94 * I, Y = H - 88;
-        float Left = FMath::Max(P->Timers[I], P->LockUntil) - Now;
-        DrawRect(Back, X, Y, 90, 58);
-        DrawRect(Left > 0 ? Clay : TextGold, X, Y, 90, 3);
-        LabelText(FString::Printf(TEXT("%d   %s"), I + 1, UTF8_TO_TCHAR(S.Name)), TextIvory, X + 8, Y + 10);
-        LabelText(Left > 0 ? FString::Printf(TEXT("%.1fs"), Left) : FString::Printf(TEXT("%d mana"), S.Cost), TextGold,
-                 X + 8, Y + 33);
+        const float X=W/2-156+I*78,Y=H-109;
+        const float Left=FMath::Max(P->Timers[I],P->LockUntil)-Now;
+        const bool Ready=Left<=0 && P->Energy>=S.Cost;
+        const FLinearColor Tint=Ready?Hue[I]:FLinearColor(.28,.27,.3);
+        Panel(X+3,Y,72,87);
+        DrawRect(Tint*.16f+FLinearColor(0,0,0,.84),X+7,Y+4,64,53);
+        Glyph(P->School*4+I,X+18,Y+8,43,Tint);
+        DrawRect(Rim,X+5,Y+56,68,1);
+        if(Left>0){
+            DrawRect(Back,X+12,Y+20,54,19);
+            Center(FString::Printf(TEXT("%.1fs"),Left),TextIvory,X+39,Y+21);
+        }
+        DrawRect(Back,X+5,Y+3,15,17);
+        LabelText(FString::FromInt(I+1),TextGold,X+8,Y+2);
+        if(S.Cost) LabelText(FString::FromInt(S.Cost),P->Energy<S.Cost?Coral:TextIvory,X+54,Y+38);
+        Center(FString(UTF8_TO_TCHAR(S.Name)),TextIvory,X+39,Y+62);
     }
     const TCHAR *States[] = {TEXT("Stone"), TEXT("Rain"), TEXT("Storm")};
     const TCHAR *Meter[] = {TEXT("Edge"), TEXT("Weather"), TEXT("Thread"), TEXT("Pins")};
     FString Status = P->School == Tide::Grove ? FString(States[P->Charge % 3])
                                               : FString::Printf(TEXT("%s   %d"), Meter[P->School], P->Charge);
-    DrawRect(Back,W/2-60,H-115,120,24);
-    LabelText(Status, TextGold, W / 2 - 40, H - 105);
+    Panel(W/2-58,H-140,116,25);
+    Center(Status,TextGold,W/2,H-136);
     if (!P->FocusUnit && FVector::Dist(P->GetActorLocation(), FVector(0, 0, 100)) < 700)
     {
-        DrawRect(Back,20,H-107,182,83);
+        Panel(24,H-109,180,87);
         LabelText(TEXT("Tab   Target       F   Ally"),TextIvory,32,H-99);
         LabelText(TEXT("5   Blades       6   Grove"),TextGold,32,H-74);
         LabelText(TEXT("7   Mist           8   Void"),TextGold,32,H-50);
     }
-    float X = P->GetActorLocation().X;
+    const FVector Here=P->GetActorLocation();
+    float X = Here.X;
     FString Place = X > 8400 ? TEXT("THE FIRST QUAY") : TEXT("BELLWATER");
     FString Clue = TEXT("Every house has two doors. The lower ones have been nailed shut.");
     if (X > 900)
@@ -741,21 +972,72 @@ void ABellHUD::DrawHUD()
         Goal = TEXT("Gather beneath the brass bell");
     if (GS->Shards >= 3 && FVector::Dist(P->GetActorLocation(), {4000, 0, 100}) < 500)
         Goal = TEXT("Guild choice   R  Ring  /  T  Silence");
-    if (GS->Verdict == 1)
-        Goal = TEXT("The village is dry. The road is gone.");
-    if (GS->Verdict == 2)
-        Goal = TEXT("Water rises. Follow the road east.");
+    if(GS->Verdict){
+        bool Dry=GS->Verdict==1;
+        float Distance=FVector::Dist(Here,GS->Witness());
+        if(GS->Names==0){
+            Goal=Dry?TEXT("Find Ista at the well"):TEXT("Find Oran on the First Quay");
+            Clue=Dry?TEXT("The road sank. A woman is lowering an empty cradle into the well."):
+                TEXT("Fourteen stones. A ferryman waits for one last passenger.");
+            if(Distance<=320){
+                Goal=Dry?TEXT("E   Listen to Ista"):TEXT("E   Listen to Oran");
+                Clue=Dry?TEXT("Ista   /   I hear my daughter singing in the bucket. They took her name for the bell."):
+                    TEXT("Oran   /   My last fare paid with a name. I never told her what the crossing cost.");
+            }
+        }else if(GS->Names==1){
+            Goal=Distance<=320?TEXT("E   Speak the fifteenth name"):TEXT("Carry the name to the bell");
+            Clue=Dry?TEXT("Ista   /   Nera. Say it where they cast the bronze. Let the town remember her."):
+                TEXT("Oran   /   Nera. Speak it under the bell. The tide takes a little less each time.");
+        }else{
+            Goal=TEXT("The Fifteenth Name");
+            Clue=Dry?TEXT("The well falls silent. All fifteen voices answer from the bell."):
+                TEXT("A fifteenth light burns above the water. The ferryman can go home.");
+        }
+        if(GS->Names<2 && Distance>320)
+            Goal+=FString::Printf(TEXT("   %.0f m"),Distance/100);
+    }
+    if(X< -1800 || FMath::Abs(Here.Y)>2800){
+        const FVector2D Landmarks[]={{-1160,Coast::Ridge(-1160)},{Coast::Strand(1160),1160},{-1160,Coast::Fork(-1160)}};
+        const TCHAR* Signs[]={TEXT("High Watch"),TEXT("Brinefold"),TEXT("Widow's Fold")};
+        const TCHAR* Carvings[]={
+            TEXT("High Watch   /   Each winter the tide mark climbs another step. The stairs end here."),
+            TEXT("Brinefold   /   A net of wedding bands hangs drying beside the empty slips."),
+            TEXT("Widow's Fold   /   Fourteen beds, all made. A fifteenth blanket is folded by the door.")};
+        const FVector2D Feet(Here.X/100,Here.Y/100);
+        int Nearest=0;
+        for(int I=1;I<3;I++)
+            if((Feet-Landmarks[I]).SizeSquared()<(Feet-Landmarks[Nearest]).SizeSquared()) Nearest=I;
+        const FVector2D Delta=Landmarks[Nearest]-Feet;
+        if(!P->FocusUnit){
+            float Bearing=FMath::RadiansToDegrees(FMath::Atan2(Delta.Y,Delta.X))-P->GetActorRotation().Yaw;
+            const TCHAR* Turn=FMath::Abs(FRotator::NormalizeAxis(Bearing))<20 ? TEXT("Ahead") :
+                FRotator::NormalizeAxis(Bearing)>0 ? TEXT("Right") : TEXT("Left");
+            Panel(W/2-113,26,226,30);
+            const FString Guide=Delta.Size()<12 ? FString(Signs[Nearest]) :
+                FString::Printf(TEXT("%s    %s    %.0f m"),Turn,Signs[Nearest],Delta.Size());
+            Center(Guide,TextGold,W/2,33);
+        }
+        Place=X< -65000?TEXT("THE HIGH ROAD"):Here.Y>65000?TEXT("BRINEFOLD"):TEXT("WINDWARD");
+        Clue=Delta.Size()<43?Carvings[Nearest]:X< -65000?TEXT("Even here, far above the tide, the lintels carry a line of salt."):
+            TEXT("The old road forks. The high trail and the salt road meet again at the watchtower.");
+    }
     if(P->FocusUnit && P->FocusUnit->bWisp){
         const float Range=P->GetDistanceTo(P->FocusUnit.Get());
         Clue=FString::Printf(TEXT("Salt echo    %.1f m    /    Primary range    %d m"),Range/100.f,Tide::Book[P->School][0].Range/100);
     }
-    DrawRect(Back, W - 288, 20, 268, 54);
-    LabelText(Place, TextGold, W - 277, 27);
-    LabelText(Goal, TextIvory, W - 277, 48);
-    if (!P->Health)
-        Clue = TEXT("The tide carries you home...");
-    float TW, TH;
-    GetTextSize(Clue, TW, TH,Face);
-    DrawRect(Back, (W - TW) / 2 - 12, H - 151, TW + 24, TH + 12);
-    LabelText(Clue, TextIvory, (W - TW) / 2, H - 145);
+    Panel(W-332,23,308,57);
+    Glyph(21,W-321,35,33,TextGold);
+    const auto SkyNow=Coast::Climate(GS->ClockOrigin+Now);
+    const int Minute=int(SkyNow.Hour*60);
+    const TCHAR* Weather=SkyNow.Storm>.45?TEXT("Squall"):SkyNow.Mist>.52?TEXT("Sea mist"):TEXT("Clear");
+    LabelText(Place,TextGold,W-276,31);
+    LabelText(FString::Printf(TEXT("%02d:%02d   %s"),Minute/60,Minute%60,Weather),TextIvory,W-148,31);
+    LabelText(Goal,TextIvory,W-276,52);
+    if(!P->Health) Clue=TEXT("The tide carries you home...");
+    if(!P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
+        float TW,TH;
+        GetTextSize(Clue,TW,TH,Face);
+        DrawRect(Back,(W-TW)/2-12,H-180,TW+24,TH+12);
+        Center(Clue,TextIvory,W/2,H-174);
+    }
 }

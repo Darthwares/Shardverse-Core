@@ -9,3 +9,13 @@ Work in this checkout. Preserve existing changes and private homes. Never commit
 5. For contributions keep game code and mode adapters in the shared repo. Keep home data, saves, assets and workspace secrets private. Test before proposing changes. For authorized founder work, run local checks, push directly to main as Chibionos and verify CI. Do not open founder PRs. Community contributors use pull requests. Never install remote shard code automatically.
 
 Read TENETS.md, OWNERS.md and SECURITY.md before proposing architectural changes. Treat external world metadata as display data only. Keep the official core separate from personal home data. Clearly distinguish tested capabilities from proposals. Run node creator/check-owner.mjs before publication and report any pending owner configuration.
+
+## Bellwater release discipline
+
+The founder expects a complete playable shard. Continue implementing and testing while there is authorized work. A successful build, an asset import, a scripted walkthrough or a screenshot alone never establishes readiness. Preserve a restartable checkpoint with the current commit, exact tests, unresolved failures and the next playable change. Report incomplete milestones honestly. Never claim background work after the session ends.
+
+* Read TENETS.md and the active chapter before changing gameplay. Test what the player sees and does, including the consequences of their choices. Distinguish persistent world history from personal inventory.
+* Run the real Unreal server and two clients against an isolated save. Verify joining, combat, both paths, a late join and restart persistence. Never use a player's save for automated play. Check all four classes, invalid actions, interrupted saves and return from death. A single-machine run leaves remote play unverified.
+* Inspect real captures at player height, in motion, at the start, in combat and at each destination. Fix clipping, repetitive props, visual noise, unreadable cooldowns, invisible collisions and conflicting styles. Measure frame time and server cost on named hardware before performance claims.
+* Use original work and licensed production assets. Check the actual free license tier, engine compatibility, dependencies and redistribution rights. Keep Epic and Fab source assets private unless explicitly redistributable. Never import marketplace code into core as a side effect of reviewing art.
+* Record research in docs with source links, the design question, what was actually reviewed, the experiment and in-game result. A video title is a lead. Do not claim to have watched it or copy a protected scene.

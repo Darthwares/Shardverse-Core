@@ -10,6 +10,14 @@ host="${2:-127.0.0.1}"
 if [[ ! -x "$editor" ]]; then echo "Install Unreal 5.9 or set UE_ROOT."; exit 1; fi
 # Use the player's own Unreal template installation. Leave custom character assets intact.
 if [[ "$mode" != server ]]; then
+ # Use only the effects and dependencies used by Bellwater.
+ for spec in TP_ThirdPerson/Content/Variant_Combat/VFX/NS_Damage TP_FirstPerson/Content/Variant_Horror/Blueprints/Light/Assets/{NS_DustMote,Materials/M_DustMote}; do
+  dest="${spec#*/}.uasset"
+  if [[ ! -f "$dest" && -f "$root/Templates/$spec.uasset" ]]; then
+   mkdir -p "${dest:h}"
+   cp -n "$root/Templates/$spec.uasset" "$dest"
+  fi
+ done
  sourceArt="$root/Templates/TemplateResources/High/Characters/Content"
  for asset in Mannequins/Meshes/SKM_Manny_Simple.uasset Mannequins/Anims/Unarmed/ABP_Unarmed.uasset; do
   if [[ ! -f "Content/Characters/$asset" ]]; then

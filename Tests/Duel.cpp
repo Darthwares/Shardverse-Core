@@ -1,8 +1,38 @@
 #include "../Source/Shardverse/TideRules.h"
 #include <cassert>
+#include "../Source/Shardverse/Region.h"
 using namespace Tide;
 int main()
 {
+    assert(!ValidHistory(2,1,0) && !ValidHistory(3,0,1) && !ValidHistory(3,2,3));
+    for(int choice:{1,2}){
+        assert(ValidHistory(3,choice,2) && ReadName(choice,0,320));
+        assert(!ReadName(choice,1,321) && !ReadName(choice,2,0));
+    }
+    assert(!ReadName(0,0,0));
+    assert(Coast::Height(78,0)<-4 && Coast::Height(-1160,Coast::Ridge(-1160))>130);
+    assert(Coast::Climate(480).Light>0.99 && Coast::Climate(1920).Light<-.99);
+    bool seaFog=false, squall=false;
+    for(int second=0;second<2880;second++){
+        const auto sky=Coast::Climate(second);
+        assert(sky.Hour>=0 && sky.Hour<24);
+        assert(std::abs(Coast::Climate(second+2880).Storm-sky.Storm)<1e-6);
+        seaFog|=sky.Mist>.95;
+        squall|=sky.Storm>.95;
+    }
+    assert(seaFog && squall);
+    auto checkTrail=[](auto route,int length){
+        double previous=0;
+        for(int i=0;i<=length;i++){
+            const double h=route(i);
+            assert(h>=-.1 && (i==0 || std::abs(h-previous)<.65));
+            previous=h;
+        }
+    };
+    checkTrail([](int i){return Coast::Height(-i,Coast::Ridge(-i));},1160);
+    checkTrail([](int i){return Coast::Height(Coast::Strand(i),i);},1160);
+    checkTrail([](int i){return Coast::Height(-i,Coast::Fork(-i));},1160);
+    checkTrail([](int i){return Coast::Height(-1160,i+Coast::Ridge(-1160));},int(Coast::Fork(-1160)-Coast::Ridge(-1160)));
     int verdict = 0;
     assert(!Decide(4, 2, 20, verdict) && !Decide(4, 3, 501, verdict) && !Decide(6, 3, 100, verdict));
     assert(Decide(5, 3, 150, verdict) && !Decide(4, 3, 150, verdict) && verdict == 2);

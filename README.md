@@ -8,6 +8,7 @@ Open [Bellwater.command](Bellwater.command) with Unreal 5.9, Xcode and Metal ins
 
 ## Project guide
 
+- [Bellwater art library and terrain](docs/art-library.md) and [playtest checkpoint](docs/bellwater-checks.md)
 - [Founding tenets](TENETS.md) and [core ownership](OWNERS.md)
 - [How to contribute](CONTRIBUTING.md) and [safety boundaries](SECURITY.md)
 - [Worlds and session modes](docs/worlds.md), [home hosting](docs/hosting.md) and [live events](docs/events.md)

@@ -28,8 +28,11 @@ void DressCoast(AActor* Land)
     auto Beam=[&](FVector A,FVector B,float Width,FLinearColor C){
         Put(0,(A+B)/2,{(B-A).Size(),Width,Width},C,(B-A).Rotation());
     };
+    TArray<UInstancedStaticMeshComponent*> Batches;
     auto Scatter=[&](const TCHAR* Path){
+        if(!FPackageName::DoesPackageExist(Path)) return static_cast<UInstancedStaticMeshComponent*>(nullptr);
         auto* Set=NewObject<UInstancedStaticMeshComponent>(Land);
+        Batches.Add(Set);
         Set->SetupAttachment(Land->GetRootComponent());
         Set->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Path));
         Set->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -40,43 +43,59 @@ void DressCoast(AActor* Land)
     auto* Stone=Scatter(TEXT("/Game/Bellwater/rock_07/rock_07/StaticMeshes/rock_07"));
     auto* Brush=Scatter(TEXT("/Game/Bellwater/Brush/Brush/StaticMeshes/Brush"));
     auto* Grass=Scatter(TEXT("/Game/Bellwater/Bank/grass_medium_01/grass_medium_01/StaticMeshes/grass_medium_01_small_a_LOD0"));
+    auto* Pine=Scatter(TEXT("/Game/Bellwater/Market/Pine_1/StaticMeshes/Pine_1"));
+    auto* OakTree=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_1/StaticMeshes/CommonTree_1"));
+    auto* Elm=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_3/StaticMeshes/CommonTree_3"));
+    auto* Fern=Scatter(TEXT("/Game/Bellwater/Market/Fern_1/StaticMeshes/Fern_1"));
+    auto* Bush=Scatter(TEXT("/Game/Bellwater/Market/Bush_Common_Flowers/StaticMeshes/Bush_Common_Flowers"));
+    auto* Poppy=Scatter(TEXT("/Game/Bellwater/Market/Flower_3_Group/StaticMeshes/Flower_3_Group"));
+    auto* Iris=Scatter(TEXT("/Game/Bellwater/Market/Flower_4_Group/StaticMeshes/Flower_4_Group"));
+    for(auto* Small:{Fern,Bush,Poppy,Iris}) Small->SetCullDistances(2400,4000);
     Grass->SetCullDistances(2200,3500);
     Brush->SetCullDistances(3000,4900);
     auto Plant=[&](UInstancedStaticMeshComponent* Set,FVector P,double Scale){
-        Set->AddInstance(FTransform(FRotator(0,Rand(0,360),0),P,FVector(Scale)));
+        if(Set) Set->AddInstance(FTransform(FRotator(0,Rand(0,360),0),P,FVector(Scale)));
     };
+    // Fab packs stay in the owner's installation. Gameplay never depends on their presence.
+    auto* Birch=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Birch_1"));
+    auto* Broadleaf=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Broadleaf_1"));
+    auto* Field=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Grass_Flowers_Foliage/Meshes/SM_Fol_Plant_1"));
+    auto* Moss=Scatter(TEXT("/Game/Fab/Megascans/3D/Icelandic_Mossy_Rock_tgykdcnba/High/tgykdcnba_tier_1/StaticMeshes/tgykdcnba_tier_1"));
+    auto* Roots=Scatter(TEXT("/Game/Fab/Megascans/3D/Nordic_Forest_Ground_Patch_Root_tkwqbbofa/High/tkwqbbofa_tier_1/StaticMeshes/tkwqbbofa_tier_1"));
+    auto* Cliff=Scatter(TEXT("/Game/Fab/Megascans/3D/Huge_Nordic_Coastal_Cliff_venrdcgga/High/venrdcgga_tier_1/StaticMeshes/venrdcgga_tier_1"));
+    auto* Cypress=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Tree_Cypress"));
+    auto* Barrel=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Barrel"));
+    auto* Jar=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Jar_02"));
+    auto* Shrine=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Shrine"));
+    auto* Watch=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_House_Tower"));
+    auto* Barn=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_House_Barn"));
+    if(!Watch) Watch=Scatter(TEXT("/Game/Bellwater/Market/bell_tower/StaticMeshes/bell_tower"));
+    if(!Barn) Barn=Scatter(TEXT("/Game/Bellwater/Market/house_1/StaticMeshes/house_1"));
+    if(!Shrine) Shrine=Scatter(TEXT("/Game/Bellwater/Market/well/StaticMeshes/well"));
+    for(double Side:{-1.,1.}){
+        for(int I=0;I<5;I++){
+            const FVector Base(-740.+1520*I,Side*635,1);
+            Plant(Roots,Base+FVector(0,-112*Side,1),1.55);
+            Plant(Moss,Base+FVector(-138,0,-15),.78);
+        }
+        for(int I=0;I<96;I++)
+            Plant(Field,{Rand(-1000,5500),Side*Rand(338,680),0},Rand(.35,.84));
+        for(int I=0;I<6;I++)Plant(Cypress,{-890.+I*1030,Side*1600,0},Rand(.92,1.66));
+    }
+    for(FVector P:{FVector(140,485,0),FVector(812,-520,0),FVector(1560,550,0),FVector(3210,-770,0)}){
+        Plant(Barrel,P,.87);
+        Plant(Jar,P+FVector(78,29,0),1.2);
+        Plant(Jar,P+FVector(49,-48,0),.85);
+    }
+    Plant(Shrine,{9420,-518,-4},.74);
+    Plant(Shrine,{1960,-396,0},.44);
     const FLinearColor Stones[]={{.44,.37,.29},{.53,.45,.34},{.39,.33,.28},{.48,.42,.37},Limestone};
     for(int Side:{-1,1}){
         double S=Side;
-        // A cluster of narrow windows on every facade, timber bands and copper roof courses.
-        for(int J=0;J<3;J++){
-            FVector P(1500.*J-500,S*(1080.+J*180),0);
-            for(int K=0;K<20;K++){
-                double A=18.*K;
-                FVector V=FRotator(0,A,0).Vector();
-                Put(0,P+V*370+FVector(0,0,214),{23,16,428},Oak,{0,A,0});
-                Put(0,P+V*410+FVector(0,0,406),{124,21,28},Wood,{0,A,0});
-                if(K%2==0 && FMath::Abs(V.X)>.1){
-                    for(double Z:{115.,298.}){
-                        Put(0,P+V*372+FVector(0,0,Z),{14,91,117},Oak,{0,A,0});
-                        Put(0,P+V*381+FVector(0,0,Z),{6,72,98},Glass,{0,A,0});
-                        Put(0,P+V*386+FVector(0,0,Z),{5,6,99},Oak,{0,A,0});
-                        Put(0,P+V*386+FVector(0,0,Z),{5,75,6},Oak,{0,A,0});
-                        Put(0,P+V*384+FVector(0,0,Z-63),{43,117,12},Wood,{0,A,0});
-                    }
-                }
-            }
-            for(double H:{21.,214.,399.})Put(1,P+FVector(0,0,H),{771,771,21},Oak);
-            Put(1,P+FVector(0,0,414),{971,971,11},Brass);
-            Put(1,P+FVector(0,0,712),{36,36,115},Brass);
-            Put(2,P+FVector(0,0,779),{57,57,57},Brass);
-            Put(0,P+FVector(155,0,643),{84,87,248},Slate);
-            Put(0,P+FVector(155,0,756),{108,108,26},Limestone);
-        }
         for(int I=0;I<72;I++){
             double X=I*102.-1500;
             Put(0,{X,S*315,3},{100,30,Rand(12,21)},Stones[R.RandRange(0,4)],{0,Rand(-3,3),0});
-            if(I%15==(Side>0?6:3)){
+            if(I%19==(Side>0?3:12)){
                 FVector B(X,S*386,0);
                 Put(1,B+FVector(0,0,105),{17,17,210},Oak);
                 for(double H:{14.,116.,197.})Put(1,B+FVector(0,0,H),{28,28,12},Brass);
@@ -86,21 +105,32 @@ void DressCoast(AActor* Land)
                 Put(2,B+FVector(0,0,299),{13,13,16},Brass);
             }
         }
-        for(int I=0;I<2100;I++)
+        for(int I=0;I<1070;I++)
             Plant(Grass,{Rand(-1500,5940),S*Rand(286,880),0},Rand(1.7,4.2));
-        for(int I=0;I<310;I++){
+        for(int I=0;I<102;I++){
             double X=Rand(-1480,5870);
             Plant(Brush,{X,S*Rand(407,812),-2},Rand(.85,2.2));
             Plant(Stone,{X,S*Rand(340,635),-9},Rand(.5,2.9));
         }
         for(int I=0;I<5;I++)
-            Plant(Trees,{-740.+1520*I,S*635,-7},Rand(.57,.93));
+            Plant(Trees,{-740.+1520*I,S*635,-7},Rand(.52,.74));
         for(int I=0;I<12;I++)
-            Plant(Trees,{I*620.-1550,S*(2190.+280*FMath::Sin(I*2.)),0},Rand(.58,1.04));
+            Plant(I%3==0?Pine:I%3==1?Elm:OakTree,{I*620.-1550,S*(2190.+280*FMath::Sin(I*2.)),0},Rand(1.4,2.3));
+        for(int I=0;I<22;I++)
+            Plant(Pine,{Rand(-2000,6150),S*Rand(2220,3000),-55},Rand(.8,2.2));
+        for(int I=0;I<100;I++){
+            const double X=Rand(-1300,5850),Y=S*Rand(358,750);
+            Plant(I%2?Fern:Bush,{X,Y,0},Rand(.36,.72));
+            for(int J=0;J<4;J++)
+                Plant(I%2?Poppy:Iris,{X+Rand(-76,76),Y+Rand(-35,35),0},Rand(.15,.39));
+        }
         for(int I=0;I<55;I++)
             Plant(Stone,{Rand(-1600,5800),S*Rand(2030,2900),-70},Rand(16,49));
-        for(int I=0;I<50;I++)
-            Plant(Stone,{Rand(-5500,19000),S*Rand(6600,14300),-460},Rand(96,330));
+        for(int I=0;I<7;I++){
+            double X=101+I*12;
+            double Y=S*(39.+I*6);
+            Plant(Cliff,{X*100,Y*100,Coast::Height(X,Y)*100-470},Rand(1.55,3.2));
+        }
         for(int I=0;I<12;I++){
             double X=6150+I*231.;
             Put(1,{X,S*183,46},{20,20,137},Oak);
@@ -118,6 +148,127 @@ void DressCoast(AActor* Land)
             Put(0,{4000,S*439*FMath::Cos(A),682+439*FMath::Sin(A)},{196,152,52},Stones[I%5],{0,0,-S*A*180/PI});
         }
     }
-    for(auto* Set:{Trees,Stone,Brush,Grass})Set->RegisterComponent();
+    // Rubble, storage and a broken screen wall on the old ferry landing.
+    for(double Side:{-1.,1.}){
+        for(int I=0;I<18;I++){
+            const double Angle=I*.157;
+            const FVector P(9500+825*FMath::Cos(Angle),Side*825*FMath::Sin(Angle),-42);
+            if(P.X<8890)continue;
+            Plant(Moss,P,Rand(.68,1.25));
+            Plant(Fern,P+FVector(-40,0,35),.65);
+        }
+        for(int I=0;I<6;I++)
+            Plant(Barrel,{9090.+I*87,Side*Rand(485,578),1},Rand(.58,.83));
+    }
+    // Keep the four travel corridors open. Vary tree cover by altitude and drainage.
+    for(int I=0;I<41500;I++){
+        const double X=Rand(-1820,1820),Y=Rand(-1820,1820);
+        const double H=Coast::Height(X,Y),D=Coast::Trail(X,Y);
+        if(H<1 || D<8 || X*X+Y*Y<6500) continue;
+        const double Density=FMath::Sin(.025*X)+FMath::Cos(.041*Y)+Rand(-1,1);
+        FVector P(X*100,Y*100,H*100-78);
+        if(Density<-.68){
+            if(I%7==1) Plant(Cliff,P-FVector(0,0,280),Rand(.66,1.73));
+            continue;
+        }
+        auto* Species=H>136 ? Pine : (I%3==0 && Birch ? Birch : Broadleaf ? Broadleaf : Elm);
+        Plant(Species,P,Rand(.85,2.34));
+    }
+    for(auto* Set:{Birch,Broadleaf,Pine,Elm}) if(Set) Set->SetCullDistances(45000,60000);
+    // Road surfaces follow the same four curves as the terrain. Local tangent aligns each course.
+    auto* Path=Scatter(TEXT("/Engine/BasicShapes/Cube"));
+    Path->SetMaterial(0,Finish(TEXT("Block")));
+    Path->SetCullDistances(11000,18000);
+    auto Route=[&](auto Point,double From,double To){
+        for(double T=From;T<To;T+=2.){
+            FVector A=Point(T),B=Point(T+2.);
+            A.Z=Coast::Height(A.X,A.Y); B.Z=Coast::Height(B.X,B.Y);
+            if(A.Z<-.3) continue;
+            if(T>70){
+                const FVector Side=FVector::CrossProduct((B-A).GetSafeNormal(),FVector::UpVector).GetSafeNormal();
+                auto Verge=[&](UInstancedStaticMeshComponent* Set,double Offset,double Scale,double Sink){
+                    auto P=A+Side*Offset;
+                    if(Coast::Trail(P.X,P.Y)<2.3) return;
+                    P.Z=Coast::Height(P.X,P.Y);
+                    Plant(Set,P*100-FVector(0,0,Sink),Scale);
+                };
+                const double Sign=Rand(-1,1)>0?1.:-1.;
+                const double Density=FMath::Sin(T*.035);
+                if(Density>-.75){
+                    Verge(Moss,Sign*Rand(4,8),Rand(.51,1.28),20);
+                    Verge(Bush,Sign*Rand(3.6,6.9),Rand(.61,1.4),9);
+                    Verge(Fern,Sign*Rand(3.1,5.),Rand(.39,.97),6);
+                    if(Rand(0,1)<.25) Verge(A.Z>95?Pine:Birch,Sign*Rand(9,28),Rand(.85,1.8),52);
+                }
+                if(Rand(0,1)<.1) Verge(Stone,-Sign*Rand(4.5,10),Rand(6,14),41);
+                for(int I=0;I<3;I++){
+                    Verge(Grass,-Sign*Rand(2.45,4.8),Rand(2,5),2);
+                    Verge(Density>0?Poppy:Iris,Sign*Rand(2.65,4.1),Rand(.21,.47),6);
+                }
+            }
+            Path->AddInstance(FTransform((B-A).Rotation(),(A+B)*50-FVector(0,0,7),{(B-A).Size()+.18,4.4,.19}));
+        }
+    };
+    Route([](double T){return FVector(-T,Coast::Ridge(-T),0);},15,1490);
+    Route([](double T){return FVector(Coast::Strand(T),T,0);},7,1520);
+    Route([](double T){return FVector(-T,Coast::Fork(-T),0);},0,1160);
+    Route([](double T){return FVector(-1160,T,0);},Coast::Ridge(-1160),Coast::Fork(-1160));
+    for(auto P:{FVector(-1160,Coast::Ridge(-1160),0),FVector(Coast::Strand(1160),1160,0),FVector(-1160,Coast::Fork(-1160),0)}){
+        auto House=[&](auto* Set,double X,double Y,double Scale){
+            X+=P.X; Y+=P.Y;
+            Plant(Set,{X*100,Y*100,Coast::Height(X,Y)*100-40},Scale);
+        };
+        House(Watch,21,18,1.9);
+        House(Barn,-21,26,1.25);
+        House(Shrine,10,-10,1);
+    }
+    for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
+    for(auto* Set:Batches)Set->RegisterComponent();
     for(auto& Pair:Groups)Pair.Value->RegisterComponent();
+}
+
+
+// Ground footprints use centimetres. Keep collision cheap and identical on both peers.
+void Market(AActor* Land)
+{
+    const bool bRender=Land->GetNetMode()!=NM_DedicatedServer;
+    int Site=0;
+    auto Place=[&](const TCHAR* Id,FVector P,double Yaw,double Scale,FVector HalfSize){
+        const FRotator Rot(0,Yaw,0);
+        auto* Hit=NewObject<UBoxComponent>(Land,FName(*FString::Printf(TEXT("Foundation_%d"),Site++)));
+        Hit->SetNetAddressable();
+        Hit->SetupAttachment(Land->GetRootComponent());
+        Hit->SetMobility(EComponentMobility::Static);
+        Hit->SetBoxExtent(HalfSize*Scale);
+        Hit->SetRelativeLocationAndRotation(P+FVector(0,0,HalfSize.Z*Scale),Rot);
+        Hit->SetCollisionProfileName(TEXT("BlockAll"));
+        Hit->RegisterComponent();
+        if(!bRender) return;
+        auto* Model=NewObject<UStaticMeshComponent>(Land);
+        Model->SetupAttachment(Land->GetRootComponent());
+        Model->SetMobility(EComponentMobility::Static);
+        Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        const FString Path=FString::Printf(TEXT("/Game/Bellwater/Market/%s/StaticMeshes/%s"),Id,Id);
+        Model->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        Model->SetRelativeTransform(FTransform(Rot,P,FVector(Scale)));
+        Model->RegisterComponent();
+    };
+    Place(TEXT("inn"),{680,-1290,0},84,2.84,{162,165,116});
+    Place(TEXT("blacksmith"),{1400,1310,0},-87,2.84,{125,132,100});
+    Place(TEXT("well"),{1820,-620,0},-30,3.1,{30,30,64});
+    Place(TEXT("cart"),{260,481,0},-41,2.8,{21,30,27});
+    Place(TEXT("market_stand_1"),{1060,-550,0},94,2.65,{39,47,42});
+    Place(TEXT("market_stand_2"),{1820,543,0},-93,2.8,{23,46,41});
+    Place(TEXT("market_stand_1"),{2630,650,0},-78,2.55,{39,47,42});
+    Place(TEXT("cart"),{3160,-555,0},12,2.4,{21,30,27});
+    Place(TEXT("bell_tower"),{5110,-1140,0},-12,4.4,{83,86,172});
+    Place(TEXT("bell_tower"),{9890,445,0},30,3.1,{83,86,172});
+    for(double S:{-1.,1.}){
+        Place(TEXT("house_1"),{-670,S*1180,0},-S*90,3.3,{95,107,110});
+        Place(TEXT("house_1"),{2820,S*1310,0},-S*82,3.8,{95,107,110});
+    }
+    if(bRender)
+        if(auto* Motes=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/Variant_Horror/Blueprints/Light/Assets/NS_DustMote")))
+            for(int I=0;I<5;I++)
+                UNiagaraFunctionLibrary::SpawnSystemAtLocation(Land,Motes,{I*990.,I%2?185.:-185.,175});
 }

@@ -23,6 +23,7 @@ class ABellHUD : public AHUD
     GENERATED_BODY()
   public:
     UPROPERTY() TObjectPtr<class UFont> Face;
+    UPROPERTY() TArray<TObjectPtr<class UTexture2D>> Runes;
     virtual void DrawHUD() override;
 };
 
@@ -50,6 +51,7 @@ class ATidekeeper : public ACharacter
     UPROPERTY(Replicated) TObjectPtr<ATidekeeper> Marked;
     UPROPERTY() TObjectPtr<ATidekeeper> Linked;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Gear;
+    UPROPERTY() TObjectPtr<class UNiagaraSystem> Impact;
     int32 Shown = -1;
     float SlashStart = -1;
     int32 SlashHand = 0;
@@ -60,7 +62,8 @@ class ATidekeeper : public ACharacter
     void Simulate(float Delta);
     bool bCameraReady=false;
     bool bCaptured=false;
-    float NextTest=1;
+    int SurveyStep=0;
+    float NextTest=1,NextLog=0;
     void Controls();
 };
 
@@ -73,9 +76,21 @@ class ATideState : public AGameStateBase
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
     UPROPERTY(ReplicatedUsing = OnTide) int32 Verdict = 0;
     UPROPERTY(Replicated) int32 Shards = 0;
+    UPROPERTY(ReplicatedUsing = OnTide) int32 Names = 0;
+    UPROPERTY() TObjectPtr<AActor> Memorial;
+    FVector Witness() const;
     UPROPERTY() TObjectPtr<AActor> Causeway;
     UPROPERTY() TObjectPtr<AActor> Flood;
     UPROPERTY(Replicated) bool bSaveFailure=false;
+    UPROPERTY(Replicated) double ClockOrigin=0;
+    UPROPERTY() TObjectPtr<class ADirectionalLight> Sun;
+    UPROPERTY() TObjectPtr<class ASkyLight> Sky;
+    UPROPERTY() TObjectPtr<class AExponentialHeightFog> Fog;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Dome;
+    UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Lanterns;
+    void UpdateSky();
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Rain;
+    void ShowRain();
     FString SavePath() const;
     void Persist();
     UFUNCTION() void OnTide();

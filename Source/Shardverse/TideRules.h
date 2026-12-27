@@ -34,6 +34,16 @@ inline bool Decide(int slot, int shards, float distance, int &verdict)
     verdict = slot - 3;
     return true;
 }
+// The chosen shore determines who still remembers the drowned family.
+inline bool ReadName(int verdict,int stage,float distance)
+{
+    return (verdict==1 || verdict==2) && (stage==0 || stage==1) && distance>=0 && distance<=320;
+}
+inline bool ValidHistory(int shards,int verdict,int stage)
+{
+    return shards>=0 && shards<=3 && verdict>=0 && verdict<=2 && stage>=0 && stage<=2 &&
+        (!verdict || shards==3) && (!stage || verdict);
+}
 struct Clock
 {
     float Ready[4]{}, Global = 0;

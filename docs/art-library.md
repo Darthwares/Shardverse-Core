@@ -1,0 +1,69 @@
+# Bellwater art library
+
+The public build uses the redistributable art below and Unreal template resources from the engine installation. The full local art pass uses seven additional Fab listings. In the Editor, add the asset packs to a separate review project, inspect the assets and migrate the selected content with dependencies. Preserve the original mount paths. Skip maps, code and plugins. Review the applicable license when importing. Keep the raw marketplace assets out of public Git, release archives and community shard cards.
+
+## Public components
+
+* Quaternius [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html), [Medieval Village](https://quaternius.com/packs/medievalvillage.html), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The source models came via [OpenRCsimulator vegetation](https://github.com/bultodepapas/OpenRCsimulator/tree/4ebca6cc91bf6780078362f4d40bd5981ef42b7a/app/assets/landscape/vegetation) and [village source mirror](https://github.com/Master-Coder-Sudo/Claude-gaming-world/tree/39fc13e39d1c7c80b600890769d1c9adb95be76e/public/models/props). Only meshes and textures were imported. Bellwater supplies its own layout, materials, scale and collision.
+* [Lorc](https://lorcblog.blogspot.com/) via [Game-icons.net](https://game-icons.net/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Original transparent glyphs converted to Unreal UI textures and tinted at runtime. Retain this credit in distributions.
+* The [existing scan list](bellwater.md#art-sources) covers Poly Haven textures and models. The Reach and Headland surfaces use original geometry.
+
+| Role | Lorc glyphs, in game order |
+|---|---|
+| WarriorMage | rune-sword, ice-spear, anvil-impact, double-shot |
+| ElementalDruid | apple-seeds, lightning-branches, heavy-rain, vine-whip |
+| Mistweaver | sewing-needle, magic-swirl, heart-bottle, hood |
+| VoidSlinger | target-shot, implosion, marrow-drain, sunrise |
+| Frames and objectives | crossed-swords, lightning-tree, lotus-flower, vortex, crystal-growth, compass |
+
+## Local Fab layers
+
+Unreal 5.9's FabToolset reported a free Personal and Professional tier for each of these at selection time. The [Fab Standard License](https://www.fab.com/eula) controls use. Check the actual listing again before installation. No paid tiers or external scripts are needed.
+
+| Source | Use in Bellwater |
+|---|---|
+| [StyleHex forest](https://www.fab.com/listings/3c1a31b6-e523-4a0f-97d0-26b0db69b6bc) | Two tree species along lowland paths |
+| [StyleHex foliage](https://www.fab.com/listings/b494d1c5-8d02-48c4-9038-54bb8970a26f) | Plant clusters near the market |
+| [Stylized Fantasy Provencal](https://www.fab.com/listings/ced19ea1-31ed-437f-ae64-2b6b1561fede) | Shrines, watchtowers, barns, cypress, market wares |
+| [Coastal Landscape](https://www.fab.com/listings/fe1373c0-969d-4ebf-a8f0-9468fd29d239) | Ocean material. The sample level is separate from Bellwater. |
+| [Quixel Nordic cliff](https://www.fab.com/listings/b8f36286-30a9-4ed9-a770-bf27023505c1) | High tier cliff faces |
+| [Quixel mossy rock](https://www.fab.com/listings/de298beb-865c-4417-8dc6-2cf6ea49cfb6) | High tier roadside banks |
+| [Quixel exposed roots](https://www.fab.com/listings/52f62a34-7159-48b8-bb26-d96b6681d67b) | High tier root mats at the bases of trees |
+
+Save imported assets in Unreal. With the project closed, run the following from the project root on macOS. The script updates material usage flags for the local imported meshes. Recheck for missing usage warnings after reimporting.
+
+```sh
+UE_ROOT="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
+"$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" \
+ "$PWD/Shardverse.uproject" -run=pythonscript -script="$PWD/Tools/PrepareFab.py" \
+ -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities -nullrhi -unattended
+```
+
+## Art review and performance
+
+Unreal's [Mac feature matrix](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine) lists Nanite and virtual shadows as beta on M2 and newer. The project selects software Lumen, mesh distance fields, virtual shadow maps and TSR. Check visualizers and GPU timings on the target device. The landscape mesh, coastline, rock and grove have Nanite enabled. The server loads collision meshes and skips ornamental placement.
+
+The current road test caught an abrupt drop before the causeway. The dry landing now reaches the first retractable stone. Material checks also caught missing instancing flags on the scan pack. Frame time after shader warmup, memory on a small home server, offline packaging and comparable shadows across hardware remain open.
+
+Research leads for future art reviews include [The Psychology of Environment Art](https://www.youtube.com/watch?v=JLhBMNWtpa8) for guiding the eye from the road to the bell and [Creating Stylized VFX](https://www.youtube.com/watch?v=VdhOAlWyZ5M) for readable cast silhouettes. These are references to review, not evidence of a completed video study.
+
+## Regenerating the terrain
+
+From the repository root, generate the interchange files in a fresh directory. The game reads the committed Unreal meshes. These steps are only needed to edit the surfaces.
+
+```sh
+set -e
+work=$(mktemp -d)
+clang++ -std=c++20 -O2 Tools/Landscape.cpp -o "$work/bake"
+cp Tools/region.mjs Tools/headland.mjs "$work/"
+cd "$work"
+npm install --ignore-scripts --no-audit --no-fund @gltf-transform/core@4.5.1
+./bake > Region.bin
+node region.mjs
+node headland.mjs
+pwd
+```
+
+Keep each glTF beside its matching binary. Reimport Reach and Headland into their existing Unreal assets. Preserve metre conversion, material overrides, complex collision as simple and Nanite. Check the market seam and the landing on both sides of the first crossing before committing. The high road and its foliage share the elevation function in Source/Shardverse/Region.h. Rebuild both the mesh and the executable after changing it.
+
+The flood surface is a project material with two moving samples of the engine water normal and a depth fade over submerged paving. The normal is referenced from the engine installation. The coastal Fab material is used for the open sea.

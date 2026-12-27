@@ -2,5 +2,6 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Description": "Shardverse home world host",
+  "Plugins": [{"Name":"Niagara","Enabled":true}],
   "Modules": [{"Name":"Shardverse","Type":"Runtime","LoadingPhase":"Default"}]
 }

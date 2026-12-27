@@ -23,15 +23,25 @@ Walk with WASD, hold the right mouse button and drag to steer, jump with Space a
 
 Quiet three salt echoes as a group. Beneath the bell, R rings it and removes the crossing. T silences it, floods the village and keeps the route to the First Quay open. Agree with friends first. The server accepts the first valid decision. Defeated players return after five seconds.
 
+## The Fifteenth Name
+
+After the choice, find Ista by the well if the market stayed dry. If you flooded Bellwater, cross the stones to Oran on the First Quay. Press E beside your witness. Bring the name back to the bell and press E beneath it. The whole party shares this history, including friends who arrive later.
+
+## Beyond the market
+
+Turn away from the bell to take the western ascent to High Watch. The northern road leads to Brinefold. Two connecting roads meet at Widow's Fold. Away from the market the guide points to the nearest landmark when you have no target. Get close to read the local story. A full day takes 48 real minutes. The host sets a shared clock for sunlight, lamps, mist and squalls.
+
+The terrain spans 4,192 metres per side including the sea. The Reach and Headland are custom static meshes with collision. The market and causeway have the most detail. The uplands still have stretches of open terrain and the three outlying sites have short discoveries. They need their own encounters and residents. The terrain gradient tests sample the routes numerically. Walking the entire circuit, checking decorative prop collision and testing a second physical Mac remain open.
+
 ## Saves and limits
 
-The host saves the shared objective count and verdict in Saved/SaveGames/Bellwater.sav. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
+The host saves the shared objective count, verdict and memorial progress in `Saved/SaveGames/Bellwater.sav`. Bellwater1 histories load with the memorial unfinished. The next successful save writes Bellwater2. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
 
-The launcher copies the mannequin and animation assets from the local Unreal 5.9 Templates and Feature Packs installation to the ignored Content/Characters directory. The rig is temporary. The buildings are still assembled in code, and the spell effects remain simple. This chapter ends at the bell choice. Expressway needs a separately licensed file. The game uses a fallback otherwise.
+The launcher copies the mannequin and animation assets from the local Unreal 5.9 Templates and Feature Packs installation to the ignored Content/Characters directory. Players and witnesses use temporary mannequin rigs. The spell effects still need distinct animations for each class. Expressway needs a separately licensed file. The game uses a fallback otherwise.
 
 ## Art sources
 
-The project includes Unreal assets under Content/Bellwater. The original Toll bell, Wake sword and Echo crystal meshes use metallic enamel, bronze and luminous materials. The lanterns, houses and masonry arch still use instanced architectural parts. Decorative vegetation is client-side. Tree trunks use simpler collision on both sides. The crates use server physics.
+The project includes Unreal assets under Content/Bellwater. The original Toll bell, Wake sword and Echo crystal meshes use metallic enamel, bronze and luminous materials. The market combines village assets with instanced architectural parts. See the [art library](art-library.md) for credits, local Fab dependencies and terrain generation. Decorative vegetation is client-side. Tree trunks use simpler collision on both sides. The crates use server physics.
 
 The following models and textures are available under [Poly Haven’s CC0 license](https://polyhaven.com/license). The trees and shrubs have reduced geometry. The runtime materials use masked foliage and custom surface tiling.
 

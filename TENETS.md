@@ -47,3 +47,11 @@ A contributor should be able to start from one instruction, inspect a local chan
 The founder has final authority over the official core, its compatibility promises and releases. Independent creators run their own worlds. Hosting a private world requires no vote from core maintainers. Anyone can propose an improvement. No contribution, directory listing or event invitation grants administrative access. See [ownership](OWNERS.md) and [safety boundaries](SECURITY.md).
 
 When principles conflict, preserve the player's collection and consent first. Prefer a refused visit with an explanation over a risky connection. Document the choice and its reversal path for review.
+
+## 9. Time, terrain and weather belong to the world
+
+A shard has a landscape, a clock and a climate. Design terrain around watersheds, sightlines, shelter and routes that players can learn. Give the place recognizable dawn, daylight, dusk and night. Weather should change what players notice about it. Make those changes legible in every supported mode. An interior can express passing time through windows, sounds or inhabitants.
+
+The host defines the phase, weather and gameplay consequences. Visitors joining late see the same world. A player's rendering settings never change authoritative visibility, movement or collision. Time should continue across ordinary restarts. Test transitions, rejoining, navigation at night and the cost of weather with multiple players.
+
+Use Unreal's strengths deliberately. Build detailed static terrain and architecture for Nanite where supported, indirect light and reflections with Lumen, moving shadows, Niagara effects and instanced vegetation. Provide tested fallbacks for less capable clients. Keep rendering off dedicated servers. Verify these systems in real gameplay at target quality and on modest hardware. Enabling a setting alone proves nothing about visual quality or frame time.
