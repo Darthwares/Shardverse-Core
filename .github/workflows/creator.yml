@@ -16,3 +16,5 @@ jobs:
       - run: npm ci --prefix creator --ignore-scripts
       - run: node creator/check-owner.mjs
       - run: npm test --prefix creator
+      - name: Check Bellwater spells and world choices
+        run: g++ -std=c++20 -Wall -Wextra -Werror Tests/Duel.cpp -o "$RUNNER_TEMP/duel" && "$RUNNER_TEMP/duel"

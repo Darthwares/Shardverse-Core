@@ -2,6 +2,10 @@
 
 One Unreal world can host different game modes. Everyone in a session shares one mode. The host picks again at the next launch.
 
+## Play Bellwater on Mac
+
+Open [Bellwater.command](Bellwater.command) with Unreal 5.9, Xcode and Metal installed. It launches a local server and connects your player. See [controls, LAN setup and saves](docs/bellwater.md). Run `./Bellwater.command build` after updating source.
+
 ## Project guide
 
 - [Founding tenets](TENETS.md) and [core ownership](OWNERS.md)
@@ -30,6 +34,6 @@ Use `node creator/cli.mjs show` to inspect the current revision. An example rena
 
 ## What exists
 
-The creator CLI and local MCP server manage manifests and bookmarks. A shared card contains a public name, ID, version and supported modes. It grants no access. This first Unreal 5.9 C++ host reads a local snapshot at world startup and exposes the selected mode to Blueprints via replicated game state. The starter map displays a Slate home preview. See [interface and font setup](docs/interface.md). No game modes, live portals, authentication, inventory transfers or hosting service have shipped. Keep this experimental build offline.
+The creator CLI and local MCP server manage manifests and bookmarks. A shared card contains a public name, ID, version and supported modes. It grants no access. This first Unreal 5.9 C++ host reads a local snapshot at world startup and exposes the selected mode to Blueprints via replicated game state. The default editor map displays a Slate home preview. Bellwater runs separately through its launcher. See [interface and font setup](docs/interface.md). Bellwater supports one RPG chapter with local multiplayer. Live portals, authentication, inventory transfers and a hosted service remain outstanding. Only use localhost or a trusted private network.
 
 Read [the world contract](docs/worlds.md) before adding a profile. No project license has been selected yet.
