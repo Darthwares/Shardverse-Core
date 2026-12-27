@@ -1,0 +1,18 @@
+node_modules/
+.env*
+*.log
+.DS_Store
+*.xcodeproj/
+*.xcworkspace/
+*.sln
+.vs/
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+*.p12
+*.pem
+*.key
+# Expressway is provisioned privately for licensed builds.
+Content/Fonts/Expressway*.ttf
+Content/Fonts/Expressway*.otf

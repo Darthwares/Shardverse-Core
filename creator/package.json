@@ -1,0 +1,19 @@
+{
+ "name": "shardverse-creator",
+ "version": "0.1.0",
+ "private": true,
+ "type": "module",
+ "engines": {
+  "node": ">=22.15"
+ },
+ "scripts": {
+  "setup": "node cli.mjs init",
+  "shard": "node cli.mjs",
+  "test": "node --test check.test.mjs",
+  "mcp": "node mcp.mjs"
+ },
+ "dependencies": {
+  "@modelcontextprotocol/sdk": "1.32.3",
+  "zod": "4.6.7"
+ }
+}
