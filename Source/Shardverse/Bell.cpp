@@ -12,6 +12,7 @@
 #include "HAL/FileManager.h"
 #include "ShardTheme.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -186,7 +187,7 @@ void ABellMode::InitGame(const FString &Map, const FString &Options, FString &Er
 {
     Super::InitGame(Map, Options, Error);
     for (int I = 0; I < 8; ++I)
-        GetWorld()->SpawnActor<APlayerStart>(FVector(-180 * (I / 3), (I % 3 - 1) * 108, 110), FRotator::ZeroRotator);
+        GetWorld()->SpawnActor<APlayerStart>(FVector(-180 * (I / 4), (I % 4) * 132 - 231 + 66 * (I / 4), 110), FRotator::ZeroRotator);
 }
 void ABellMode::BeginPlay()
 {
@@ -291,6 +292,9 @@ ATidekeeper::ATidekeeper()
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
     bUseControllerRotationYaw = true;
+    // Other players still collide with us, but cannot push the camera into our back.
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
+    GetMesh()->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
     Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Orbit"));
     Boom->SetupAttachment(RootComponent);
     Boom->bUsePawnControlRotation = true;
