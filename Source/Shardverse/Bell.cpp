@@ -1,4 +1,7 @@
 #include "Bell.h"
+#include "Animation/AnimInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/GameViewportClient.h"
@@ -13,7 +16,6 @@
 #include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "DrawDebugHelpers.h"
 #include "Engine/Canvas.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -51,6 +53,22 @@ UStaticMeshComponent *Shape(AActor *Owner, const TCHAR *Kind, FVector Pos, FVect
         M->SetVectorParameterValue(TEXT("Color"), Tint);
     return Part;
 }
+UStaticMeshComponent* Ornament(AActor* Owner,const TCHAR* Name,FVector Location)
+{
+    const FString Path=FString::Printf(TEXT("/Game/Bellwater/%s/%s/StaticMeshes/%s"),Name,Name,Name);
+    auto* Part=NewObject<UStaticMeshComponent>(Owner);
+    Part->SetupAttachment(Owner->GetRootComponent());
+    Part->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+    Part->SetRelativeLocation(Location);
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetCanEverAffectNavigation(false);
+    Part->RegisterComponent();
+    return Part;
+}
+UMaterialInterface* Finish(const TCHAR* Name)
+{
+    return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Bellwater/Surfaces/M_"))+Name));
+}
 #include "Coast.inl"
 void Village(UWorld *W)
 {
@@ -60,9 +78,12 @@ void Village(UWorld *W)
     Base->SetMobility(EComponentMobility::Static);
     Base->RegisterComponent();
     DressCoast(Land);
-    auto Box = [&](FVector P, FVector S, FLinearColor C, bool Hit = true) { Shape(Land, TEXT("Cube"), P, S, C, Hit); };
+    auto Box = [&](FVector P, FVector S, FLinearColor C, bool Hit = true) { auto* Part=Shape(Land, TEXT("Cube"), P, S, C, Hit);
+        if(W->GetNetMode()!=NM_DedicatedServer && S.Y<10000)
+            Part->SetMaterial(0,Finish(S.X==8000?TEXT("Meadow"):S.X==7100?TEXT("Lane"):S.Z==1100?TEXT("Pier"):C==Foam?TEXT("Block"):TEXT("Timber"))); };
     auto Round = [&](FVector P, FVector S, FLinearColor C, bool Hit = false) {
-        Shape(Land, TEXT("Cylinder"), P, S, C, Hit);
+        auto* Part=Shape(Land, TEXT("Cylinder"), P, S, C, Hit);
+        if(S.X==740 && W->GetNetMode()!=NM_DedicatedServer) Part->SetMaterial(0,Finish(TEXT("Wall")));
     };
     for(double S:{-1.,1.}){
         for(int K=0;K<8;K++){
@@ -71,7 +92,7 @@ void Village(UWorld *W)
         }
         for(int K=0;K<5;K++){
             const double X=-740.+1520*K;
-            Shape(Land,TEXT("Cylinder"),{X,S*635,166},{56,56,380},Clay,true);
+            Shape(Land,TEXT("Cylinder"),{X,S*635,166},{56,56,380},Clay,true)->SetVisibility(false);
         }
     }
     Box({2000, 0, -100}, {8000, 6000, 200}, {.29, .38, .14});
@@ -84,7 +105,8 @@ void Village(UWorld *W)
         {
             FVector P(1500. * J - 500, I * (1080. + J * 180), 0);
             Round(P + FVector(0, 0, 210), {740, 740, 420}, Foam, true);
-            Shape(Land, TEXT("Cone"), P + FVector(0, 0, 560), {930, 930, 300}, Teal);
+            if(W->GetNetMode()!=NM_DedicatedServer)
+                Shape(Land, TEXT("Cone"), P + FVector(0, 0, 585), {965, 965, 350}, Teal)->SetMaterial(0,Finish(TEXT("Roof")));
             Box(P + FVector(0, -I * 362, 110), {140, 28, 220}, Ink, false);
             for (int K = 0; K < 3; ++K)
             {
@@ -100,28 +122,27 @@ void Village(UWorld *W)
         {
             FVector P(J * 620. - 1550, I * (2190. + 280 * FMath::Sin(J * 2.)), 0);
             Round(P + FVector(0, 0, 320), {65, 65, 640}, Clay, true);
-            Shape(Land, TEXT("Sphere"), P + FVector(0, 0, 690), {630, 530, 340}, {.045, .2, .11});
+
         }
     }
     Box({4000, 0, 1100}, {200, 1100, 150}, Foam);
-    Round({4000, 0, 840}, {320, 320, 390}, Gold);
-    Round({4000, 0, 660}, {420, 420, 70}, Gold);
-    Round({4000, 0, 580}, {90, 90, 110}, Clay);
-    auto *Sun = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 2500), FRotator(-29, 122, 0));
+    if(W->GetNetMode()!=NM_DedicatedServer)
+        Ornament(Land,TEXT("Toll"),{4000,0,611});
+    auto *Sun = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 2500), FRotator(-24, -123, 0));
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Sun->GetLightComponent()->SetLightColor({1, .78, .55});
-    Sun->GetLightComponent()->SetIntensity(5.f);
+    Sun->GetLightComponent()->SetIntensity(5.8f);
     auto *Fog = W->SpawnActor<AExponentialHeightFog>();
     Fog->GetComponent()->SetMobility(EComponentMobility::Movable);
-    Fog->GetComponent()->SetFogDensity(.075f);
-    Fog->GetComponent()->SetFogInscatteringColor({.33, .55, .82});
+    Fog->GetComponent()->SetFogDensity(.024f);
+    Fog->GetComponent()->SetFogInscatteringColor({.44, .61, .72});
     if(W->GetNetMode()!=NM_DedicatedServer){
         if(auto* SkyClass=LoadClass<AActor>(nullptr,TEXT("/Engine/EngineSky/BP_Sky_Sphere.BP_Sky_Sphere_C")))
             W->SpawnActor<AActor>(SkyClass,FVector::ZeroVector,FRotator::ZeroRotator);
     }
     auto *Sky = W->SpawnActor<ASkyLight>();
     Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-    Sky->GetLightComponent()->SetIntensity(1.6f);
+    Sky->GetLightComponent()->SetIntensity(1.4f);
     Sky->GetLightComponent()->RecaptureSky();
 }
 } // namespace
@@ -143,8 +164,7 @@ void AQuayCrate::BeginPlay()
     auto* Body=CastChecked<UStaticMeshComponent>(RootComponent);
     Body->SetMassOverrideInKg(NAME_None,32,true);
     if(GetNetMode()==NM_DedicatedServer)return;
-    if(auto* Surface=Body->CreateDynamicMaterialInstance(0))
-        Surface->SetVectorParameterValue(TEXT("Color"),Clay);
+    Body->SetMaterial(0,Finish(TEXT("Timber")));
     for(double S:{-1.,1.}){
         for(double Edge:{-44.,44.}){
             Shape(this,TEXT("Cube"),{S*50,Edge,0},{8,9,105},Ink);
@@ -152,8 +172,8 @@ void AQuayCrate::BeginPlay()
             Shape(this,TEXT("Cube"),{0,S*50,Edge},{105,9,9},Ink);
             Shape(this,TEXT("Cube"),{S*50,0,Edge},{9,105,9},Ink);
         }
-        Shape(this,TEXT("Cube"),{S*50,0,0},{9,113,9},Gold)->SetRelativeRotation(FRotator(0,0,45));
-        Shape(this,TEXT("Cube"),{0,S*50,0},{113,9,9},Gold)->SetRelativeRotation(FRotator(45,0,0));
+        Shape(this,TEXT("Cube"),{S*50,0,0},{9,113,9},Clay)->SetRelativeRotation(FRotator(0,0,45));
+        Shape(this,TEXT("Cube"),{0,S*50,0},{113,9,9},Clay)->SetRelativeRotation(FRotator(45,0,0));
     }
 }
 ABellMode::ABellMode()
@@ -166,18 +186,18 @@ void ABellMode::InitGame(const FString &Map, const FString &Options, FString &Er
 {
     Super::InitGame(Map, Options, Error);
     for (int I = 0; I < 8; ++I)
-        GetWorld()->SpawnActor<APlayerStart>(FVector(-180 * (I / 3), (I % 3 - 1) * 165, 110), FRotator::ZeroRotator);
+        GetWorld()->SpawnActor<APlayerStart>(FVector(-180 * (I / 3), (I % 3 - 1) * 108, 110), FRotator::ZeroRotator);
 }
 void ABellMode::BeginPlay()
 {
     Super::BeginPlay();
     // Chaos runs the crates on the authority and movement replicates to visitors.
     for (int I=0;I<8;I++){
-        GetWorld()->SpawnActor<AQuayCrate>(FVector(730+1200*(I/2),I%2?260:-260,90),FRotator(0,17*I,0));
+        GetWorld()->SpawnActor<AQuayCrate>(FVector(560+I*495,I%3?278:-264,90),FRotator(0,17*I,0));
     }
     for (int I = 0; I < 5; ++I)
     {
-        FTransform T(FVector(1450 + I * 750, (I % 2 ? 1 : -1) * 240, 105));
+        FTransform T(FVector(1450 + I * 750, (I % 2 ? 1 : -1) * 176, 105));
         auto *Mob = GetWorld()->SpawnActorDeferred<ATidekeeper>(ATidekeeper::StaticClass(), T);
         if (Mob)
         {
@@ -274,10 +294,13 @@ ATidekeeper::ATidekeeper()
     Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Orbit"));
     Boom->SetupAttachment(RootComponent);
     Boom->bUsePawnControlRotation = true;
-    Boom->TargetArmLength = 440;
-    Boom->SocketOffset.Z = 109;
-    Boom->SetRelativeRotation(FRotator(-11,0,0));
+    Boom->TargetArmLength = 490;
+    Boom->SocketOffset.Z = 76;
+    Boom->SetRelativeRotation(FRotator(-8,0,0));
     auto *Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
+    Eye->PostProcessSettings.bOverride_AutoExposureBias=true;
+    Eye->PostProcessSettings.AutoExposureBias=-.45f;
+    Eye->FieldOfView=78;
     Eye->SetupAttachment(Boom, USpringArmComponent::SocketName);
     GetCharacterMovement()->MaxWalkSpeed = 540;
 }
@@ -289,47 +312,28 @@ void ATidekeeper::BeginPlay()
     if (bWisp)
     {
         GetCharacterMovement()->DisableMovement();
-        for(int K=0;K<8;++K){
-            double A=K*PI/4;
-            Shape(this,TEXT("Cone"),{0,45*FMath::Cos(A),45*FMath::Sin(A)},{21,21,52},Gold)->SetRelativeRotation(FRotator(0,0,90-K*45));
-        }
-        Shape(this, TEXT("Sphere"), {0, 0, 0}, {80, 80, 80}, Coral);
-        Shape(this, TEXT("Sphere"), {0, 0, 0}, {92, 92, 25}, Ink);
+        if(GetNetMode()!=NM_DedicatedServer)
+            Ornament(this,TEXT("Echo"),FVector::ZeroVector);
         return;
     }
-    Shape(this, TEXT("Sphere"), {0,0,7}, {35,51,69}, Ink);
-    Shape(this,TEXT("Cylinder"),{0,0,-15},{42,45,10},Clay);
-    Shape(this,TEXT("Cylinder"),{0,0,-13},{43,46,3},Gold);
-    Shape(this,TEXT("Sphere"),{-17,0,12},{17,40,47},Teal);
-    Shape(this,TEXT("Cube"),{-26,0,9},{4,16,16},Gold)->SetRelativeRotation(FRotator(0,0,45));
-    for(int N=0;N<5;N++)
-        Shape(this,TEXT("Cube"),{-20.-N*2,0,1.-N*9},{5,40.+N*2,12},N==4?Gold:Ink)->SetRelativeRotation(FRotator(10,0,0));
-    Shape(this, TEXT("Sphere"), {0, 0, 57}, {38, 35, 44}, Clay);
-    Shape(this, TEXT("Sphere"), {-4, 0, 71}, {40, 39, 25}, Ink);
-    Shape(this, TEXT("Cylinder"), {0, 0, 35}, {52, 52, 14}, Gold);
-    for (int I : {-1, 1})
-    {
-        auto* Leg=NewObject<USceneComponent>(this);
-        Leg->SetupAttachment(RootComponent);Leg->SetRelativeLocation({0,I*11.,-22});Leg->RegisterComponent();Legs.Add(Leg);
-        auto Boot=[&](FVector Pos,FVector Dim,FLinearColor Color){
-            auto* B=Shape(this,TEXT("Cylinder"),Pos,Dim,Color);
-            B->AttachToComponent(Leg,FAttachmentTransformRules::KeepRelativeTransform);
-        };
-        Boot({0,0,-16},{19,19,34},Ink);
-        Boot({0,0,-43},{17,17,27},Clay);
-        Boot({0,0,-34},{19,19,4},Gold);
-        Boot({5,0,-60},{29,18,12},Ink);
-        Shape(this,TEXT("Sphere"),{0, I*29.,20},{36,37,19},Gold);
-        Shape(this,TEXT("Cylinder"),{0,I*30.,-11},{19,19,19},Teal);
-        Shape(this,TEXT("Cylinder"),{0,I*30.,-17},{20,20,4},Gold);
-        Shape(this, TEXT("Sphere"), {0, I * 29., 25}, {33, 34, 28}, Teal);
-        Shape(this, TEXT("Cylinder"), {0, I * 30., -3}, {16, 16, 47}, Clay);
+    if(GetNetMode()==NM_DedicatedServer) return;
+    auto* Rig=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"));
+    auto* Locomotion=LoadClass<UAnimInstance>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C"));
+    if(!Rig || !Locomotion){
+        UE_LOG(LogTemp,Error,TEXT("Install Unreal's High Characters template resources with Bellwater.command"));
+        return;
     }
+    GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-88),FRotator(0,-90,0));
+    GetMesh()->SetSkeletalMesh(Rig);
+    GetMesh()->SetAnimInstanceClass(Locomotion);
+    for(int I=0;I<GetMesh()->GetNumMaterials();++I)
+        if(auto* Dye=GetMesh()->CreateDynamicMaterialInstance(I))
+            Dye->SetVectorParameterValue(TEXT("Paint Tint"),I?FLinearColor(.032,.137,.182):FLinearColor(.057,.066,.102));
     Equip();
 }
 void ATidekeeper::Equip()
 {
-    if (Shown == School || bWisp)
+    if (Shown == School || bWisp || !GetMesh()->GetSkeletalMeshAsset())
         return;
     Shown = School;
     for (auto Piece : Gear)
@@ -339,8 +343,12 @@ void ATidekeeper::Equip()
     {
         if (School == Tide::Blades)
         {
-            Gear.Add(Shape(this, TEXT("Cube"), {44, 39. * I, -21}, {105, 6, 12}, I > 0 ? Teal : Gold));
-            Gear.Add(Shape(this, TEXT("Cube"), {12, 39. * I, -21}, {6, 9, 34}, Foam));
+            auto* Blade=Ornament(this,TEXT("Wake"),FVector::ZeroVector);
+            Blade->AttachToComponent(GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale,
+                I>0?TEXT("hand_r"):TEXT("hand_l"));
+            Blade->SetRelativeLocation(FVector(-I*8.,0,0));
+            Blade->SetAbsolute(false,true,false);
+            Gear.Add(Blade);
         }
         else if (School == Tide::Grove)
         {
@@ -374,7 +382,7 @@ void ATidekeeper::Controls()
     if (!PC)
         return;
 #if !UE_BUILD_SHIPPING
-    if (FParse::Param(FCommandLine::Get(),TEXT("BellCapture")) && !bCaptured && GetWorld()->GetTimeSeconds()>3)
+    if (FParse::Param(FCommandLine::Get(),TEXT("BellCapture")) && !bCaptured && GetWorld()->GetTimeSeconds()>9)
     {
         bCaptured=true;
         FScreenshotRequest::RequestScreenshot(true);
@@ -408,11 +416,13 @@ void ATidekeeper::Controls()
         return;
     }
 #endif
-    if(!bCameraReady){PC->SetControlRotation(FRotator(-11,0,0)); bCameraReady=true;}
+    if(!bCameraReady){PC->SetControlRotation(FRotator(-8,0,0)); bCameraReady=true;}
     float X, Y;
     PC->GetInputMouseDelta(X, Y);
-    AddControllerYawInput(X);
-    AddControllerPitchInput(-Y);
+    if(PC->IsInputKeyDown(EKeys::RightMouseButton)){
+        AddControllerYawInput(X);
+        AddControllerPitchInput(-Y);
+    }
     auto Down = [PC](FKey K) { return int(PC->IsInputKeyDown(K)); };
     auto Tap = [PC](FKey K) { return PC->WasInputKeyJustPressed(K); };
     AddMovementInput(GetActorForwardVector(), Down(EKeys::W) - Down(EKeys::S));
@@ -522,12 +532,26 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
 }
 void ATidekeeper::Flash_Implementation(int32 Slot, ATidekeeper *Unit)
 {
-    if (Unit)
-        DrawDebugLine(GetWorld(), GetActorLocation() + FVector(0, 0, 45), Unit->GetActorLocation(),
-                      Tide::Friendly(School, Slot) ? FColor::Green
-                      : Slot == 1                  ? FColor::Orange
-                                                   : FColor::Cyan,
-                      false, .25f, 0, 5);
+    if(!Unit || GetNetMode()==NM_DedicatedServer) return;
+    if(School==Tide::Blades){
+        SlashStart=GetWorld()->GetTimeSeconds();
+        SlashHand=Slot%2;
+        if(Slot<2) return;
+    }
+    const FVector Start=GetActorLocation()+FVector(0,0,45);
+    const FVector End=Unit->GetActorLocation();
+    auto* Ray=GetWorld()->SpawnActor<AActor>();
+    auto* Anchor=NewObject<USceneComponent>(Ray);
+    Ray->SetRootComponent(Anchor);
+    Anchor->RegisterComponent();
+    Ray->SetActorLocation((Start+End)*.5);
+    auto* Trail=Shape(Ray,TEXT("Sphere"),FVector::ZeroVector,{(End-Start).Size(),5,5},Teal);
+    Trail->SetCastShadow(false);
+    Trail->SetRelativeRotation((End-Start).Rotation());
+    Trail->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,Slot==1 && !Tide::Friendly(School,Slot)
+        ? TEXT("/Game/Bellwater/Echo/Echo/Materials/M_EchoHeart")
+        : TEXT("/Game/Bellwater/Wake/Wake/Materials/M_WakeCrystal")));
+    Ray->SetLifeSpan(.21f);
 }
 void ATidekeeper::Simulate(float Delta)
 {
@@ -590,13 +614,16 @@ void ATidekeeper::Simulate(float Delta)
 void ATidekeeper::Tick(float Delta)
 {
     Super::Tick(Delta);
-    if(Legs.Num()==2){
-        float Speed=GetVelocity().Size2D();
-        Stride+=Delta*Speed*.031f;
-        float Swing=FMath::Sin(Stride)*FMath::Min(1.f,Speed/300.f)*32;
-        for(int I=0;I<2;I++)Legs[I]->SetRelativeRotation(FRotator(I?Swing:-Swing,0,0));
-    }
     Equip();
+    if(School==Tide::Blades && Gear.Num()==2){
+        const float Phase=FMath::Clamp((GetWorld()->GetTimeSeconds()-SlashStart)/.38f,0.f,1.f);
+        for(int Hand=0;Hand<2;Hand++){
+            const float Swing=Hand==SlashHand ? FMath::Sin(Phase*PI) : 0;
+            const FVector Aim=GetActorForwardVector()*(.74+Swing) +
+                GetActorRightVector()*((Hand?1.:-1.)*(.76-Swing)) + FVector::UpVector*(-.56+Swing);
+            Gear[Hand]->SetWorldRotation(FRotationMatrix::MakeFromZ(Aim).Rotator());
+        }
+    }
     if (HasAuthority() && Marked && !Marked->Health)
     {
         Marked = nullptr;
@@ -632,7 +659,7 @@ void ABellHUD::DrawHUD()
             Face->LegacyFontSize=12;
         }
     }
-    const FLinearColor Back=FLinearColor::FromSRGBColor(FColor(10,16,36));
+    const FLinearColor Back=FLinearColor::FromSRGBColor(FColor(10,16,36,207));
     const FLinearColor TextGold=FLinearColor::FromSRGBColor(FColor(246,216,152));
     const FLinearColor TextIvory=FLinearColor::FromSRGBColor(FColor(255,241,204));
     auto LabelText=[&](const FString& Text,FLinearColor Color,float X,float Y){
@@ -689,9 +716,10 @@ void ABellHUD::DrawHUD()
     LabelText(Status, TextGold, W / 2 - 40, H - 105);
     if (!P->FocusUnit && FVector::Dist(P->GetActorLocation(), FVector(0, 0, 100)) < 700)
     {
-        DrawRect(Back,W/2-247,81,494,60);
-        LabelText(TEXT("WASD   Move     Space   Jump     Tab   Enemy     F   Ally     1-4   Cast"), TextIvory, W/2-218,115);
-        LabelText(TEXT("5 WarriorMage     6 ElementalDruid     7 Mistweaver     8 VoidSlinger"), TextIvory, W / 2 - 218, 90);
+        DrawRect(Back,20,H-107,182,83);
+        LabelText(TEXT("Tab   Target       F   Ally"),TextIvory,32,H-99);
+        LabelText(TEXT("5   Blades       6   Grove"),TextGold,32,H-74);
+        LabelText(TEXT("7   Mist           8   Void"),TextGold,32,H-50);
     }
     float X = P->GetActorLocation().X;
     FString Place = X > 8400 ? TEXT("THE FIRST QUAY") : TEXT("BELLWATER");

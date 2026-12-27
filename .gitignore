@@ -16,3 +16,4 @@ Saved/
 # Expressway is provisioned privately for licensed builds.
 Content/Fonts/Expressway*.ttf
 Content/Fonts/Expressway*.otf
+/Content/Characters/

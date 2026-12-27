@@ -8,6 +8,20 @@ project="$PWD/Shardverse.uproject"
 mode="${1:-play}"
 host="${2:-127.0.0.1}"
 if [[ ! -x "$editor" ]]; then echo "Install Unreal 5.9 or set UE_ROOT."; exit 1; fi
+# Use the player's own Unreal template installation. Leave custom character assets intact.
+if [[ "$mode" != server ]]; then
+ sourceArt="$root/Templates/TemplateResources/High/Characters/Content"
+ for asset in Mannequins/Meshes/SKM_Manny_Simple.uasset Mannequins/Anims/Unarmed/ABP_Unarmed.uasset; do
+  if [[ ! -f "Content/Characters/$asset" ]]; then
+   if [[ ! -f "$sourceArt/$asset" ]]; then
+    echo "Install Templates and Feature Packs for Unreal 5.9 in Epic Games Launcher."
+    exit 1
+   fi
+   mkdir -p Content/Characters
+   cp -Rn "$sourceArt/" Content/Characters/
+  fi
+ done
+fi
 if [[ "$mode" == build || ! -e Binaries/Mac/libUnrealEditor-Shardverse.dylib ]]; then
  "$root/Engine/Build/BatchFiles/Mac/Build.sh" ShardverseEditor Mac Development "-Project=$project" -WaitMutex -MaxParallelActions=5
  [[ "$mode" != build ]] || exit 0

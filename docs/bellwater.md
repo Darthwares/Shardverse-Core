@@ -12,7 +12,7 @@ From Terminal use `./Bellwater.command build` after updates, `./Bellwater.comman
 
 ## On the coast
 
-Walk with WASD, steer with the mouse, jump with Space and adjust distance with the wheel. Near the first houses, use 5–8 to change class. Tab cycles nearby enemies. F selects an ally. Abilities use 1–4. Reach matters. Move close before using melee attacks.
+Walk with WASD, hold the right mouse button and drag to steer, jump with Space and adjust distance with the wheel. Near the first houses, use 5–8 to change class. Tab cycles nearby enemies. F selects an ally. Abilities use 1–4. Reach matters. Move close before using melee attacks.
 
 | Key | Calling | Opening moves |
 |---|---|---|
@@ -27,4 +27,19 @@ Quiet three salt echoes as a group. Beneath the bell, R rings it and removes the
 
 The host saves the shared objective count and verdict in Saved/SaveGames/Bellwater.sav. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
 
-The starter zone uses procedural geometry, placeholder characters and simple effects. This chapter ends at the bell choice. Expressway needs a separately licensed file. The game uses a fallback otherwise.
+The launcher copies the mannequin and animation assets from the local Unreal 5.9 Templates and Feature Packs installation to the ignored Content/Characters directory. The rig is temporary. The buildings are still assembled in code, and the spell effects remain simple. This chapter ends at the bell choice. Expressway needs a separately licensed file. The game uses a fallback otherwise.
+
+## Art sources
+
+The project includes Unreal assets under Content/Bellwater. The original Toll bell, Wake sword and Echo crystal meshes use metallic enamel, bronze and luminous materials. The lanterns, houses and masonry arch still use instanced architectural parts. Decorative vegetation is client-side. Tree trunks use simpler collision on both sides. The crates use server physics.
+
+The following models and textures are available under [Poly Haven’s CC0 license](https://polyhaven.com/license). The trees and shrubs have reduced geometry. The runtime materials use masked foliage and custom surface tiling.
+
+| Use | Source |
+|---|---|
+| Canopy and understory | [Jacaranda](https://polyhaven.com/a/jacaranda_tree), [shrub](https://polyhaven.com/a/shrub_01), [grass](https://polyhaven.com/a/grass_medium_01) |
+| Shoreline | [Rock](https://polyhaven.com/a/rock_07) |
+| Road and ground | [Mossy cobblestone](https://polyhaven.com/a/mossy_cobblestone), [leafy grass](https://polyhaven.com/a/leafy_grass) |
+| Houses and docks | [Old stone wall](https://polyhaven.com/a/old_stone_wall), [grey roof tiles](https://polyhaven.com/a/grey_roof_tiles), [wood](https://polyhaven.com/a/wood_table_001) |
+
+The public checkout contains the converted assets. Raw source files for reimport are separate. Epic template resources stay out of Git. Install them through the engine launcher on each development machine.

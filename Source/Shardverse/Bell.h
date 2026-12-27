@@ -51,13 +51,13 @@ class ATidekeeper : public ACharacter
     UPROPERTY() TObjectPtr<ATidekeeper> Linked;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Gear;
     int32 Shown = -1;
+    float SlashStart = -1;
+    int32 SlashHand = 0;
     void Equip();
     Tide::Clock Recovery;
     FVector Home;
     float Wake = 0, RootUntil = 0, Bite = 0, Regen = 0;
     void Simulate(float Delta);
-    UPROPERTY() TArray<TObjectPtr<class USceneComponent>> Legs;
-    float Stride=0;
     bool bCameraReady=false;
     bool bCaptured=false;
     float NextTest=1;
