@@ -1,6 +1,6 @@
 # Ownership of the official Shardverse core
 
-**Sole code owner and final reviewer — [@Chibionos](https://github.com/Chibionos).** All paths, including workflows and the ownership policy itself, require founder approval. The authoritative assignment is [.github/CODEOWNERS](.github/CODEOWNERS).
+**Sole code owner and final reviewer — [@Chibionos](https://github.com/Chibionos).** Chibionos pushes directly to main. Community changes require founder review on every path, including governance and workflows. The authoritative assignment is [.github/CODEOWNERS](.github/CODEOWNERS).
 
 Anyone can propose a pull request. The founder decides what enters the official project. Subject specialists can review, propose and test changes. Their approval cannot substitute for founder approval. An independently hosted shard may choose its own maintainers.
 
@@ -16,13 +16,13 @@ Anyone can propose a pull request. The founder decides what enters the official 
 ## Enforcement and verification
 
 1. Run `node creator/check-owner.mjs` to verify the exact founder rule. Confirm GitHub write access separately. Future maintainers require a founder-approved change to both the rule and the check.
-2. Apply the owner file on the base branch. Require a pull request and code-owner approval on main. Dismiss stale approvals when code changes. Block force pushes and deletion. Require passing tests and resolution of discussions. Protect the owner file and workflow definitions under the same rule.
-3. Restrict updates to the founder through an appropriate protected-branch or ruleset configuration. Review organization administrators, installed apps, bypass roles, deploy keys and automation separately. An admin who can change protections remains a trusted party. Do not assume an owner file alone provides exclusive control.
-4. GitHub prevents self-approval. Have another account submit founder-authored changes for Chibionos to review. No bypass is authorized.
-5. Rehearse a contributor change on a test branch with equivalent protections. Confirm a non-owner approval alone cannot merge, a new commit requires fresh review, and direct edits to governance are covered. Record the observed results before announcing enforcement.
+2. Chibionos pushes tested commits directly to main. Do not create a founder PR. This single account holds the explicit pull request exception. Force pushes and branch deletion remain blocked.
+3. Community contributors submit pull requests from forks. Require code-owner approval, dismiss approvals after changes and resolve all review threads. CI runs on pushes and pull requests. Review passing checks before accepting a contribution. Checks are advisory so direct pushes can run them after publication.
+4. Keep admin enforcement enabled. Review repository settings, organization administrators and app permissions separately. Administrators with permission to change the rules are trusted parties.
+5. Verify the live branch protection settings after a governance change. Keep the exception limited to Chibionos until the founder explicitly expands it.
 
 See [GitHub code ownership](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) and [repository rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 
 ## Changes to the tenets
 
-Every proposed change to ownership, trust boundaries, persistent data or compatibility needs a short decision record. State the problem, alternatives, affected players, migration, failure behavior, tests and rollback. The founder records acceptance or rejection in the review. Link the accepted record from the affected document. Preserve superseded decisions so later contributors can understand the tradeoff.
+Every proposed change to ownership, trust boundaries, persistent data or compatibility needs a short decision record. State the problem, alternatives, affected players, migration, failure behavior, tests and rollback. The founder records acceptance or rejection in the review or direct commit. Link the accepted record from the affected document. Preserve superseded decisions so later contributors can understand the tradeoff.
