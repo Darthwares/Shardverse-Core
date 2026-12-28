@@ -18,3 +18,8 @@ jobs:
       - run: npm test --prefix creator
       - name: Check Bellwater spells and world choices
         run: g++ -std=c++20 -Wall -Wextra -Werror Tests/Duel.cpp -o "$RUNNER_TEMP/duel" && "$RUNNER_TEMP/duel"
+      - name: Check Bellwater wagon tracks and high road paving
+        run: |
+          g++ -std=c++20 -O3 -Wall -Wextra -Werror Tools/RoadMask.cpp -o "$RUNNER_TEMP/road"
+          "$RUNNER_TEMP/road" > "$RUNNER_TEMP/T_LanternRoad.tga"
+          python3 Tests/check_road_mask.py "$RUNNER_TEMP/T_LanternRoad.tga"

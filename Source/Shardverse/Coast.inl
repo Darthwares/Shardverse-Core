@@ -13,7 +13,8 @@ void DressCoast(AActor* Land)
     Thresholds::FStones Fronts(Land);
     BuildOutposts(Land,Fronts);
     WesternCollision(Land);
-    BuildOutcrops(Land);
+    TArray<FBox> WatchShelves;
+    BuildOutcrops(Land,WatchShelves);
     OrchardArt::Trunks(Land);
     Apiary::Build(Land);
     Brinefold::Posts(Land);

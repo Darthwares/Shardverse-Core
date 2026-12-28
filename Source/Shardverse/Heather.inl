@@ -90,5 +90,36 @@
                 PlaceWild(J%4?Heath:Stone,X,Y,SettlementGround(X,Y),Size,Size*(J%4?.25:.65),Range(0,360));
             }
         }
+        // Isolated groups shelter below the escarpment. The gap between
+        // them keeps the stripped signal mill legible on the northern road.
+        FRandomStream Lee(414);
+        auto Drift=[&](float A,float B){return Lee.FRandRange(A,B);};
+        int Firs=0,Scrub=0;
+        for(const FVector& Root:{FVector(-1215,227,13),FVector(-1191,233,10),
+                                 FVector(-1177,203,14),FVector(-1169,230,6),
+                                 FVector(-1133,229,11),FVector(-1111,203,12)}){
+            for(int J=-5;J<=5;++J){
+                const double X=Root.X+J*2.3+Drift(-1,1),Y=Root.Y+J*.94+Drift(-5,5);
+                if(!Vacant(X,Y,24.)) continue;
+                const double Height=Root.Z*Drift(.65,1.22)*(1.-.09*FMath::Abs(J));
+                const double Yaw=Drift(0,360);
+                const FVector Trunk(X*100,Y*100,0);
+                if(Pine && !WatchShelves.ContainsByPredicate([&](const FBox& Box){return Box.IsInsideXY(Trunk);})){
+                    PlaceWild(Pine,X,Y,SettlementGround(X,Y),Height,.58,Yaw);
+                    ++Firs;
+                }
+                for(int K=0;K<6;++K){
+                    const double U=X+Drift(-4,4),V=Y+Drift(1,9);
+                    if(Coast::Trail(U,V)<22. || FVector::Dist2D(FVector(U,V,0),Outposts[0])<31.) continue;
+                    const double Size=Drift(.62,2.15),Turn=Drift(0,360);
+                    if(K%2) continue;
+                    const bool Scree=Coast::Vein(U,V,6.)<.44;
+                    PlaceWild(Scree?Stone:Heath,U,V,SettlementGround(U,V),Size,
+                              Size*(Scree?.71:.29+.21*Coast::Vein(U,V,3.)),Turn);
+                    if(!Scree) ++Scrub;
+                }
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Watch slope %d pines %d shrubs"),Firs,Scrub);
     }
 }

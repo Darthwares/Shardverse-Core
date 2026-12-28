@@ -215,3 +215,9 @@ The five assets under `Content/Bellwater/Sound` are checked in. To regenerate th
 The three hives use one original mesh and a shared 1K atlas. The woven coils, stool, landing board, roof and hanging loop are part of the mesh. The server builds one box per hive and skips the art. Goldwings are stylized points of light. The memorial controls their visibility. One instanced batch uses per-instance phase and speed to move them in the material. No insect AI, replication or player inventory changes are involved.
 
 To rebuild, run [Skep.mjs](../Tools/Skep.mjs) from an empty directory at `/tmp/BellwaterSkep` with sharp and @gltf-transform/core resolvable beside the script. In a disposable Unreal editor checkout run [SkepImport.py](../Tools/SkepImport.py), then [Bees.py](../Tools/Bees.py) with Python and Editor Scripting Utilities enabled. Keep VowMaterial.py beside Bees.py. The scripts replace existing imports and graphs. Check for “Skep ready” and “Goldwing ready” in the editor logs, then run the clearance and slope checks.
+
+## High Watch and the wagon road
+
+Use the exposed channel behind Sen as the sightline from the north. Four broken ledges follow the slope on either side. These reuse rock_07 with the regional collision component. Each new pine trunk clears the transformed bounds of the ledges by 45 cm. Low scree and heath share the regional batches and run only on clients. Preserve the road and tower clearance if the hull changes.
+
+The high pass and the road from Widow’s Fold carry wagon tracks about 1.72 m apart. Moss grows back between the wheels and washes interrupt the paving. The yard at each end keeps its full surface. RoadMask.cpp bakes this into the existing grayscale sample, so both profiles pay the same texture lookup cost as before. Keep RoadCoverage intact for plant exclusion. The worn patches still belong to the road.

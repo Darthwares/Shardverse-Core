@@ -43,6 +43,10 @@ if not heath or heath[5] not in ("SM_Fol_Bush_2", "Bush_Common_Flowers") or not 
     sys.exit("Missing or excessive hillside vegetation")
 if "Kin Orchard three hives and 36 goldwings" not in data:
     sys.exit("Missing hive swarm")
+watch = re.search(r"Watch slope (\d+) pines (\d+) shrubs", data)
+if not re.search(r"Watch ledges 36\b", data) or not watch or not (
+        20 <= int(watch[1]) <= 56 and 50 <= int(watch[2]) <= 150):
+    sys.exit("High Watch ledges or tree line changed")
 if not re.search(r"Ridge collision instances [1-9]\d*", data):
     sys.exit("No ridge collision")
 if not re.search(r"Bellwater windbreaks [1-9]\d* beds [1-9]\d* shrubs", data):

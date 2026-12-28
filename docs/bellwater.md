@@ -117,3 +117,7 @@ From the marriage register at Widow’s Fold, head west toward the two cloth sta
 ### The Hush
 
 At Kin Orchard, pass the first pair of lamps and turn toward Brinefold. Look for three small bells on the hillside among the low stone field boundaries. Each is woven from straw and stands on four legs. Walk close enough to read the beekeeper’s custom. Visit again after returning the missing name to the market bell. The hives share the orchard’s memory, so a friend joining later should see the same answer. There is no additional quest or item to collect.
+
+### Finding High Watch in clear weather
+
+Walk south from Widow’s Fold. The paired wheel tracks cross the high ground and disappear into the paving by the gate. Look for a break in the pines behind the curtain wall. The stripped mill stands against the bare channel. Follow the brass rings to Sen and compare the height of the last ring with the roof across the road.
