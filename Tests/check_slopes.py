@@ -1,0 +1,41 @@
+"""Reject incomplete capture sessions. Visual approval remains a human review."""
+from pathlib import Path
+import re
+import struct
+import sys
+
+log, frames = map(Path, sys.argv[1:3])
+profile = sys.argv[3]
+data = log.read_text(errors="replace")
+material = "ReachEconomy" if profile == "economy" else "Reach"
+if not re.search(r"Bellwater terrain " + material + r"\s", data):
+    sys.exit("Missing expected material " + material)
+if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|Ropewalk soil misses [1-9]", data, re.I):
+    sys.exit("Check renderer errors and soil traces in " + str(log))
+if not re.search(r"Ridge collision instances [1-9]\d*", data):
+    sys.exit("No ridge collision")
+events = re.findall(r'Slope survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
+places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
+          "Low hill angle", "Ridge squall"]
+hours = [8.5, 14, 13.5, 9, 8, 11]
+if len(events) != 2*len(places):
+    sys.exit("Expected six view and capture pairs")
+seen = set()
+for i, name in enumerate(places):
+    index, place, hour, storm, grounded, _ = events[2*i]
+    shot = events[2*i+1][-1]
+    if (index != str(i) or place != name or grounded != "1" or
+            abs(float(hour)-hours[i]) > .05 or (float(storm) > .75) != (i == 5)):
+        sys.exit("Unexpected location, weather or footing for " + name)
+    if not shot or shot in seen:
+        sys.exit("Missing or duplicate capture for " + name)
+    seen.add(shot)
+    image = frames / (shot + ".png")
+    with image.open("rb") as source:
+        header = source.read(24)
+        source.seek(-8, 2)
+        end = source.read()
+    if (header[:8] != b"\x89PNG\r\n\x1a\n" or header[16:24] != struct.pack(">II", 1440, 900)
+            or end != b"IEND\xaeB\x60\x82"):
+        sys.exit("Unexpected or incomplete screenshot " + str(image))
+    print(name, image)

@@ -1,10 +1,12 @@
 #include "SettlementArt.inl"
+#include "Outcrops.inl"
 
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
 {
     BuildOutposts(Land);
     WesternCollision(Land);
+    BuildOutcrops(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);
     auto Rand=[&](float A,float B){return R.FRandRange(A,B);};
@@ -58,7 +60,7 @@ void DressCoast(AActor* Land)
     auto* Brush=Scatter(TEXT("/Game/Bellwater/Brush/Brush/StaticMeshes/Brush"));
     auto* Grass=Scatter(TEXT("/Game/Bellwater/Bank/grass_medium_01/grass_medium_01/StaticMeshes/grass_medium_01_small_a_LOD0"),true);
     auto* Pine=Scatter(TEXT("/Game/Bellwater/Market/Pine_1/StaticMeshes/Pine_1"),true);
-    auto* OakTree=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_1/StaticMeshes/CommonTree_1"));
+    auto* OakTree=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_1/StaticMeshes/CommonTree_1"),true);
     auto* Elm=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_3/StaticMeshes/CommonTree_3"),true);
     auto* Fern=Scatter(TEXT("/Game/Bellwater/Market/Fern_1/StaticMeshes/Fern_1"),true);
     auto* Bush=Scatter(TEXT("/Game/Bellwater/Market/Bush_Common_Flowers/StaticMeshes/Bush_Common_Flowers"),true);
@@ -186,24 +188,9 @@ void DressCoast(AActor* Land)
             if(FMath::Square(X-Site.X)+FMath::Square(Y-Site.Y)<42.*42.) return true;
         return false;
     };
-    // Keep the four travel corridors open. Vary tree cover by altitude and drainage.
-    for(int I=0;I<41500;I++){
-        const double X=Rand(-1820,1820),Y=Rand(-1820,1820);
-        const double H=Coast::Height(X,Y),D=Coast::Trail(X,Y);
-        if(H<1 || D<8 || X*X+Y*Y<6500 || InVillage(X,Y)) continue;
-        const double Density=FMath::Sin(.025*X)+FMath::Cos(.041*Y)+Rand(-1,1);
-        FVector P(X*100,Y*100,H*100-78);
-        if(Density<-.68){
-            if(I%7==1) Plant(Cliff,P-FVector(0,0,280),Rand(.66,1.73));
-            continue;
-        }
-        auto* Species=H>136 ? Pine : (I%3==0 && Birch ? Birch : Broadleaf ? Broadleaf : Elm);
-        if(I%5<2 && H<=136){
-            if(Species==Birch && BirchAlt) Species=BirchAlt;
-            else if(Species==Broadleaf && BroadleafAlt) Species=BroadleafAlt;
-        }
-        Plant(Species,P,Rand(.85,2.34));
-    }
+    #include "Watershed.inl"
+    // Roadside beds use a separate stream from the regional woodland.
+    R.Initialize(19663);
     for(auto* Set:{Birch,BirchAlt,Broadleaf,BroadleafAlt,Pine,Elm,OakTree,Trees,Cypress}) if(Set){
         Set->SetCullDistances(41000,54000);
         Set->SetWorldPositionOffsetDisableDistance(5500);
@@ -356,6 +343,7 @@ void DressCoast(AActor* Land)
     }
     for(double X:{12.,15.,18.}) Garden(2,X,-12,25);
     for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
+    #include "SettlementBanks.inl"
     #include "WesternRoad.inl"
     #include "GateGarden.inl"
     int32 Total=0, Clustered=0;

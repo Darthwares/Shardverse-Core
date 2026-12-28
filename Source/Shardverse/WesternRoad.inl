@@ -9,7 +9,7 @@
         const FVector Across=FVector::CrossProduct(FVector::UpVector,Direction(Stop.Course));
         Clearings.Add((RoadPoint(Stop.Course)+Across*(10.5*Stop.Side))*100.);
     }
-    for(auto* Set:{Birch,BirchAlt,Broadleaf,BroadleafAlt,Pine,Elm,Stone,Moss,Cliff}){
+    for(auto* Set:{Birch,BirchAlt,Broadleaf,BroadleafAlt,Pine,Elm,OakTree,Stone,Moss,Cliff}){
         if(!Set) continue;
         const double Radius=Set==Cliff ? 1350. : 620.;
         Batches.FindChecked(Set).RemoveAll([&](const FTransform& Instance){

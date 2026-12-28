@@ -51,6 +51,7 @@ if [[ ${1:-} == clearance ]]; then
  launch ground '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCheckRoad
  expectlog ground 'Road clearance faults'
  grep -E 'Road obstruction|Road clearance faults' "$logs/ground.log"
+ grep -q "Ridge hull verification passed" "$logs/ground.log"
  grep -q 'Road clearance faults 0 of 9374' "$logs/ground.log"
  exit 0
 fi

@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Region.h"
+#include "Habitat.h"
 #include "RoadDirections.h"
 #if WITH_EDITOR
 #include "StaticMeshCompiler.h"
@@ -118,6 +119,10 @@ void Village(UWorld *W)
     auto Box = [&](FVector P, FVector S, FLinearColor C, bool Hit = true) { auto* Part=Shape(Land, TEXT("Cube"), P, S, C, Hit);
         if(W->GetNetMode()!=NM_DedicatedServer && S.Y<10000)
             Part->SetMaterial(0,Finish(S.X==8000?TEXT("Meadow"):S.X==7100?TEXT("Lane"):S.Z==1100?TEXT("Pier"):C==Foam?TEXT("Block"):TEXT("Timber"))); };
+    const bool Economy=FPlatformMisc::GetEnvironmentVariable(TEXT("SHARD_QUALITY"))==TEXT("economy");
+    const TCHAR* GroundFinish=Economy?TEXT("ReachEconomy"):TEXT("Reach");
+    if(W->GetNetMode()!=NM_DedicatedServer)
+        UE_LOG(LogTemp,Display,TEXT("Bellwater terrain %s"),GroundFinish);
     for(const TCHAR* Name:{TEXT("Headland"),TEXT("Reach")}){
         const FString Path=FString::Printf(TEXT("/Game/Bellwater/%s/StaticMeshes/%s"),Name,Name);
         auto* Terrain=NewObject<UStaticMeshComponent>(Land,FName(Name));
@@ -132,7 +137,7 @@ void Village(UWorld *W)
 #endif
         Terrain->SetStaticMesh(Surface);
         if(W->GetNetMode()!=NM_DedicatedServer)
-            Terrain->SetMaterial(0,Finish(TEXT("Reach")));
+            Terrain->SetMaterial(0,Finish(GroundFinish));
         Terrain->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         Terrain->SetCollisionProfileName(TEXT("BlockAll"));
         Terrain->RegisterComponent();
@@ -157,7 +162,7 @@ void Village(UWorld *W)
     // meshes meet. A continuous stone apron gives the road real collision.
     auto Apron=[&](FVector P,FVector S){
         auto* Slab=Shape(Land,TEXT("Cube"),P,S,Foam,true);
-        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(TEXT("Reach")));
+        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(GroundFinish));
     };
     for(double X:Gate::Rows) for(double Side:{-1.,1.})
         Shape(Land,TEXT("Cylinder"),{X,Side*Gate::Span,220},{30,30,573},Clay,true)->SetVisibility(false);
@@ -806,6 +811,44 @@ void ATidekeeper::Controls()
                     FScreenshotRequest::RequestScreenshot(true);
                     NextTest=Now+1.5;
                 }
+            }
+            ++SurveyStep;
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+            struct FSlopeView {
+                const TCHAR* Name;
+                double X,Y,Pitch,Yaw,Hour;
+                int Signals;
+            };
+            // Metres on the actual trails. Keep the pawn, collision, spring arm and HUD active.
+            static const FSlopeView Views[]={
+                {TEXT("North fork"),Coast::Strand(1097),1097,-6,165,8.5,1},
+                {TEXT("Brinefold approach"),Coast::Strand(1138),1138,-5,128,14,0},
+                {TEXT("Western ridge"),-735,Coast::Fork(-735),8,168,13.5,1},
+                {TEXT("High Watch approach"),-1160,304,-4,-92,9,2},
+                {TEXT("Low hill angle"),-695,Coast::Ridge(-695),7,171,8,3},
+                {TEXT("Ridge squall"),-1160,693,0,-74,11,2}
+            };
+            const int Scene=SurveyStep/2;
+            if(Scene>=int(UE_ARRAY_COUNT(Views))){ PC->ConsoleCommand(TEXT("quit")); return; }
+            const auto& View=Views[Scene];
+            if(SurveyStep%2==0){
+                S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=View.Signals; S->OnTide();
+                const double Settle=Scene==0?18.:5.;
+                S->ClockOrigin=2880.+(View.Hour-8.)*120.-Now-Settle;
+                S->UpdateSky();
+                const FVector Feet(View.X,View.Y,SettlementGround(View.X,View.Y)+1.6);
+                SetActorLocation(Feet*100.,false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(View.Pitch,View.Yaw,0));
+                NextTest=Now+Settle;
+            }else{
+                const auto Climate=Coast::Climate(S->ClockOrigin+Now);
+                UE_LOG(LogTemp,Display,TEXT("Slope survey %d %s at %s hour %.2f storm %.2f grounded %d"),
+                    Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
+                    GetCharacterMovement()->IsMovingOnGround());
+                FScreenshotRequest::RequestScreenshot(true);
+                NextTest=Now+1.5;
             }
             ++SurveyStep;
             return;

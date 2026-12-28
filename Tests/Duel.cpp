@@ -1,12 +1,25 @@
 #include "../Source/Shardverse/TideRules.h"
 #include <cassert>
 #include "../Source/Shardverse/WestGate.h"
+#include "../Source/Shardverse/Habitat.h"
 #include "../Source/Shardverse/Region.h"
 #include "../Source/Shardverse/RoadDirections.h"
 #include "../Source/Shardverse/WatchSchedule.h"
 using namespace Tide;
 int main()
 {
+    int wood=0,rock=0,meadow=0;
+    for(int x=-1400;x<=1400;x+=25) for(int y=-1400;y<=1400;y+=25){
+        const auto p=Coast::Cover(x,y);
+        assert(p.rock>=0 && p.wood>=0 && p.rock+p.wood<=1.000001);
+        assert(p.light>=.2 && p.light<=1.);
+        if(std::hypot(x,y)<32 || Coast::Height(x,y)<=-2)
+            assert(p.rock==0 && p.wood==0);
+        else if(p.rock>.55) ++rock;
+        else if(p.wood>.55) ++wood;
+        else ++meadow;
+    }
+    assert(wood>500 && rock>500 && meadow>500);
     int empty=0, lights=0;
     for(int row=0;row<3;++row){
         assert(Gate::Inside(Gate::Rows[row],0));
