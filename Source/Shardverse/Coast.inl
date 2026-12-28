@@ -16,53 +16,73 @@ void DressCoast(AActor* Land)
             Group=NewObject<UInstancedStaticMeshComponent>(Land);
             Group->SetupAttachment(Land->GetRootComponent());
             Group->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*(FString(TEXT("/Engine/BasicShapes/"))+Types[Kind])));
-            Group->SetMobility(EComponentMobility::Movable);
+            Group->SetMobility(EComponentMobility::Static);
+            Group->SetCullDistances(20000,30000);
             Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Group->SetCanEverAffectNavigation(false);
             auto* Surface=UMaterialInstanceDynamic::Create(Mat,Group);
             Surface->SetVectorParameterValue(TEXT("Color"),C);
-            Group->SetMaterial(0,C==Oak || C==Wood ? Finish(TEXT("Timber")) : Surface);
+            Group->SetMaterial(0,C==Glass?Finish(TEXT("Lantern")):
+                C==Oak || C==Wood ? Finish(TEXT("Timber")) : Surface);
         }
         Group->AddInstance(FTransform(Rot,P,Size/100.));
     };
     auto Beam=[&](FVector A,FVector B,float Width,FLinearColor C){
         Put(0,(A+B)/2,{(B-A).Size(),Width,Width},C,(B-A).Rotation());
     };
-    TArray<UInstancedStaticMeshComponent*> Batches;
-    auto Scatter=[&](const TCHAR* Path){
-        if(!FPackageName::DoesPackageExist(Path)) return static_cast<UInstancedStaticMeshComponent*>(nullptr);
-        auto* Set=NewObject<UInstancedStaticMeshComponent>(Land);
+    // One upload per species. Cluster the static, region-wide batches for ordinary
+    // meshes. Nanite already handles cluster visibility on its own rendering path.
+    using FSet = UInstancedStaticMeshComponent;
+    TMap<FSet*,TArray<FTransform>> Batches;
+    auto Scatter=[&](const TCHAR* Path,bool Regional=false)->FSet*{
+        if(!FPackageName::DoesPackageExist(Path)) return nullptr;
+        auto* Mesh=LoadObject<UStaticMesh>(nullptr,Path);
+        if(!Mesh) return nullptr;
+        FSet* Set=Regional && !Mesh->HasValidNaniteData()
+            ? NewObject<UHierarchicalInstancedStaticMeshComponent>(Land)
+            : NewObject<FSet>(Land);
         Batches.Add(Set);
         Set->SetupAttachment(Land->GetRootComponent());
-        Set->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Path));
+        Set->SetMobility(EComponentMobility::Static);
+        Set->SetStaticMesh(Mesh);
         Set->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Set->SetCanEverAffectNavigation(false);
         return Set;
     };
     auto* Trees=Scatter(TEXT("/Game/Bellwater/Grove/Grove/StaticMeshes/Grove"));
-    auto* Stone=Scatter(TEXT("/Game/Bellwater/rock_07/rock_07/StaticMeshes/rock_07"));
+    auto* Stone=Scatter(TEXT("/Game/Bellwater/rock_07/rock_07/StaticMeshes/rock_07"),true);
     auto* Brush=Scatter(TEXT("/Game/Bellwater/Brush/Brush/StaticMeshes/Brush"));
-    auto* Grass=Scatter(TEXT("/Game/Bellwater/Bank/grass_medium_01/grass_medium_01/StaticMeshes/grass_medium_01_small_a_LOD0"));
-    auto* Pine=Scatter(TEXT("/Game/Bellwater/Market/Pine_1/StaticMeshes/Pine_1"));
+    auto* Grass=Scatter(TEXT("/Game/Bellwater/Bank/grass_medium_01/grass_medium_01/StaticMeshes/grass_medium_01_small_a_LOD0"),true);
+    auto* Pine=Scatter(TEXT("/Game/Bellwater/Market/Pine_1/StaticMeshes/Pine_1"),true);
     auto* OakTree=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_1/StaticMeshes/CommonTree_1"));
-    auto* Elm=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_3/StaticMeshes/CommonTree_3"));
-    auto* Fern=Scatter(TEXT("/Game/Bellwater/Market/Fern_1/StaticMeshes/Fern_1"));
-    auto* Bush=Scatter(TEXT("/Game/Bellwater/Market/Bush_Common_Flowers/StaticMeshes/Bush_Common_Flowers"));
-    auto* Poppy=Scatter(TEXT("/Game/Bellwater/Market/Flower_3_Group/StaticMeshes/Flower_3_Group"));
-    auto* Iris=Scatter(TEXT("/Game/Bellwater/Market/Flower_4_Group/StaticMeshes/Flower_4_Group"));
-    for(auto* Small:{Fern,Bush,Poppy,Iris}) Small->SetCullDistances(2400,4000);
-    Grass->SetCullDistances(2200,3500);
-    Brush->SetCullDistances(3000,4900);
+    auto* Elm=Scatter(TEXT("/Game/Bellwater/Market/CommonTree_3/StaticMeshes/CommonTree_3"),true);
+    auto* Fern=Scatter(TEXT("/Game/Bellwater/Market/Fern_1/StaticMeshes/Fern_1"),true);
+    auto* Bush=Scatter(TEXT("/Game/Bellwater/Market/Bush_Common_Flowers/StaticMeshes/Bush_Common_Flowers"),true);
+    auto* Poppy=Scatter(TEXT("/Game/Bellwater/Market/Flower_3_Group/StaticMeshes/Flower_3_Group"),true);
+    auto* Iris=Scatter(TEXT("/Game/Bellwater/Market/Flower_4_Group/StaticMeshes/Flower_4_Group"),true);
+    if(Brush) Brush->SetCullDistances(3000,4900);
     auto Plant=[&](UInstancedStaticMeshComponent* Set,FVector P,double Scale){
-        if(Set) Set->AddInstance(FTransform(FRotator(0,Rand(0,360),0),P,FVector(Scale)));
+        if(Set) Batches.FindChecked(Set).Emplace(FRotator(0,Rand(0,360),0),P,FVector(Scale));
     };
     // Fab packs stay in the owner's installation. Gameplay never depends on their presence.
-    auto* Birch=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Birch_1"));
-    auto* Broadleaf=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Broadleaf_1"));
+    auto* Birch=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Birch_1"),true);
+    auto* Broadleaf=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Broadleaf_1"),true);
+    // Second silhouettes share the first pair's prepared trunk and leaf materials.
+    auto* BirchAlt=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Birch_2"),true);
+    auto* BroadleafAlt=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Forest_Sample/Meshes/Trees/SM_Tree_Broadleaf_2"),true);
     auto* Field=Scatter(TEXT("/Game/StyleHex_Studio/Free_Packs/FREE_Stylized_Grass_Flowers_Foliage/Meshes/SM_Fol_Plant_1"));
-    auto* Moss=Scatter(TEXT("/Game/Fab/Megascans/3D/Icelandic_Mossy_Rock_tgykdcnba/High/tgykdcnba_tier_1/StaticMeshes/tgykdcnba_tier_1"));
+    // Keep contact shadows on the canopy and bushes. Avoid shadow and
+    // distance-field work for thousands of grass blades and flower clusters.
+    for(auto* Small:{Grass,Field,Fern,Poppy,Iris}) if(Small){
+        Small->SetCastShadow(false);
+        Small->SetAffectDistanceFieldLighting(false);
+        Small->SetCullDistances(2200,3500);
+        Small->SetWorldPositionOffsetDisableDistance(1800);
+    }
+    if(Bush) Bush->SetCullDistances(3000,4900);
+    auto* Moss=Scatter(TEXT("/Game/Fab/Megascans/3D/Icelandic_Mossy_Rock_tgykdcnba/High/tgykdcnba_tier_1/StaticMeshes/tgykdcnba_tier_1"),true);
     auto* Roots=Scatter(TEXT("/Game/Fab/Megascans/3D/Nordic_Forest_Ground_Patch_Root_tkwqbbofa/High/tkwqbbofa_tier_1/StaticMeshes/tkwqbbofa_tier_1"));
-    auto* Cliff=Scatter(TEXT("/Game/Fab/Megascans/3D/Huge_Nordic_Coastal_Cliff_venrdcgga/High/venrdcgga_tier_1/StaticMeshes/venrdcgga_tier_1"));
+    auto* Cliff=Scatter(TEXT("/Game/Fab/Megascans/3D/Huge_Nordic_Coastal_Cliff_venrdcgga/High/venrdcgga_tier_1/StaticMeshes/venrdcgga_tier_1"),true);
     auto* Cypress=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Tree_Cypress"));
     auto* Barrel=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Barrel"));
     auto* Jar=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Jar_02"));
@@ -160,11 +180,18 @@ void DressCoast(AActor* Land)
         for(int I=0;I<6;I++)
             Plant(Barrel,{9090.+I*87,Side*Rand(485,578),1},Rand(.58,.83));
     }
+    // Clear the settlement footprints before placing upland trees and rocks.
+    const FVector Sites[]={{-1160,Coast::Ridge(-1160),0},{Coast::Strand(1160),1160,0},{-1160,Coast::Fork(-1160),0}};
+    auto InVillage=[&](double X,double Y){
+        for(const FVector& Site:Sites)
+            if(FMath::Square(X-Site.X)+FMath::Square(Y-Site.Y)<42.*42.) return true;
+        return false;
+    };
     // Keep the four travel corridors open. Vary tree cover by altitude and drainage.
     for(int I=0;I<41500;I++){
         const double X=Rand(-1820,1820),Y=Rand(-1820,1820);
         const double H=Coast::Height(X,Y),D=Coast::Trail(X,Y);
-        if(H<1 || D<8 || X*X+Y*Y<6500) continue;
+        if(H<1 || D<8 || X*X+Y*Y<6500 || InVillage(X,Y)) continue;
         const double Density=FMath::Sin(.025*X)+FMath::Cos(.041*Y)+Rand(-1,1);
         FVector P(X*100,Y*100,H*100-78);
         if(Density<-.68){
@@ -172,13 +199,28 @@ void DressCoast(AActor* Land)
             continue;
         }
         auto* Species=H>136 ? Pine : (I%3==0 && Birch ? Birch : Broadleaf ? Broadleaf : Elm);
+        if(I%5<2 && H<=136){
+            if(Species==Birch && BirchAlt) Species=BirchAlt;
+            else if(Species==Broadleaf && BroadleafAlt) Species=BroadleafAlt;
+        }
         Plant(Species,P,Rand(.85,2.34));
     }
-    for(auto* Set:{Birch,Broadleaf,Pine,Elm}) if(Set) Set->SetCullDistances(45000,60000);
+    for(auto* Set:{Birch,BirchAlt,Broadleaf,BroadleafAlt,Pine,Elm,OakTree,Trees,Cypress}) if(Set){
+        Set->SetCullDistances(41000,54000);
+        Set->SetWorldPositionOffsetDisableDistance(5500);
+    }
+    if(Cliff) Cliff->SetCullDistances(49000,68000);
+    if(Stone) Stone->SetCullDistances(12000,16500);
+    if(Shrine) Shrine->SetCullDistances(16000,24000);
+    if(Barn) Barn->SetCullDistances(38000,49000);
+    if(Watch) Watch->SetCullDistances(65000,84000);
     // Road surfaces follow the same four curves as the terrain. Local tangent aligns each course.
-    auto* Path=Scatter(TEXT("/Engine/BasicShapes/Cube"));
+    auto* Path=Scatter(TEXT("/Engine/BasicShapes/Cube"),true);
     Path->SetMaterial(0,Finish(TEXT("Block")));
     Path->SetCullDistances(11000,18000);
+    Path->SetCastShadow(false);
+    Path->SetAffectDistanceFieldLighting(false);
+    auto& Courses=Batches.FindChecked(Path);
     auto Route=[&](auto Point,double From,double To){
         for(double T=From;T<To;T+=2.){
             FVector A=Point(T),B=Point(T+2.);
@@ -188,7 +230,7 @@ void DressCoast(AActor* Land)
                 const FVector Side=FVector::CrossProduct((B-A).GetSafeNormal(),FVector::UpVector).GetSafeNormal();
                 auto Verge=[&](UInstancedStaticMeshComponent* Set,double Offset,double Scale,double Sink){
                     auto P=A+Side*Offset;
-                    if(Coast::Trail(P.X,P.Y)<2.3) return;
+                    if(Coast::Trail(P.X,P.Y)<2.3 || (Offset*Offset>64. && InVillage(P.X,P.Y))) return;
                     P.Z=Coast::Height(P.X,P.Y);
                     Plant(Set,P*100-FVector(0,0,Sink),Scale);
                 };
@@ -206,14 +248,14 @@ void DressCoast(AActor* Land)
                     Verge(Density>0?Poppy:Iris,Sign*Rand(2.65,4.1),Rand(.21,.47),6);
                 }
             }
-            Path->AddInstance(FTransform((B-A).Rotation(),(A+B)*50-FVector(0,0,7),{(B-A).Size()+.18,4.4,.19}));
+            Courses.Emplace((B-A).Rotation(),(A+B)*50-FVector(0,0,7),FVector((B-A).Size()+.18,4.4,.19));
         }
     };
     Route([](double T){return FVector(-T,Coast::Ridge(-T),0);},15,1490);
     Route([](double T){return FVector(Coast::Strand(T),T,0);},7,1520);
     Route([](double T){return FVector(-T,Coast::Fork(-T),0);},0,1160);
     Route([](double T){return FVector(-1160,T,0);},Coast::Ridge(-1160),Coast::Fork(-1160));
-    for(auto P:{FVector(-1160,Coast::Ridge(-1160),0),FVector(Coast::Strand(1160),1160,0),FVector(-1160,Coast::Fork(-1160),0)}){
+    for(const FVector& P:Sites){
         auto House=[&](auto* Set,double X,double Y,double Scale){
             X+=P.X; Y+=P.Y;
             Plant(Set,{X*100,Y*100,Coast::Height(X,Y)*100-40},Scale);
@@ -223,7 +265,19 @@ void DressCoast(AActor* Land)
         House(Shrine,10,-10,1);
     }
     for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
-    for(auto* Set:Batches)Set->RegisterComponent();
+    int32 Total=0, Clustered=0;
+    for(auto& Batch:Batches){
+        if(Batch.Value.IsEmpty()) continue;
+        auto* Set=Batch.Key;
+        Set->AddInstances(Batch.Value,false,false,false);
+        Set->RegisterComponent();
+        Total+=Batch.Value.Num();
+        if(Set->IsA<UHierarchicalInstancedStaticMeshComponent>()) Clustered+=Batch.Value.Num();
+        UE_LOG(LogTemp,Verbose,TEXT("Bellwater scenery %s %d"),*Set->GetStaticMesh()->GetPathName(),Batch.Value.Num());
+    }
+    UE_LOG(LogTemp,Display,TEXT("Bellwater scenery: %d instances, %d hierarchical, forest variants %d, Provencal tower %d"),
+        Total,Clustered,int32(Birch!=nullptr)+int32(BirchAlt!=nullptr)+int32(Broadleaf!=nullptr)+int32(BroadleafAlt!=nullptr),
+        Watch && Watch->GetStaticMesh()->GetName()==TEXT("SM_House_Tower") ? 1 : 0);
     for(auto& Pair:Groups)Pair.Value->RegisterComponent();
 }
 
@@ -232,8 +286,8 @@ void DressCoast(AActor* Land)
 void Market(AActor* Land)
 {
     const bool bRender=Land->GetNetMode()!=NM_DedicatedServer;
-    int Site=0;
-    auto Place=[&](const TCHAR* Id,FVector P,double Yaw,double Scale,FVector HalfSize){
+    int Site=0,LocalHouses=0;
+    auto Place=[&](const TCHAR* Id,FVector P,double Yaw,double Scale,FVector HalfSize,const TCHAR* Local=nullptr){
         const FRotator Rot(0,Yaw,0);
         auto* Hit=NewObject<UBoxComponent>(Land,FName(*FString::Printf(TEXT("Foundation_%d"),Site++)));
         Hit->SetNetAddressable();
@@ -248,9 +302,24 @@ void Market(AActor* Land)
         Model->SetupAttachment(Land->GetRootComponent());
         Model->SetMobility(EComponentMobility::Static);
         Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        const FString Path=FString::Printf(TEXT("/Game/Bellwater/Market/%s/StaticMeshes/%s"),Id,Id);
-        Model->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
-        Model->SetRelativeTransform(FTransform(Rot,P,FVector(Scale)));
+        Model->SetCanEverAffectNavigation(false);
+        // These individual facades retain their authored multi-material slots.
+        // Fit the eaves to the shared footprint regardless of source units or pivot.
+        auto* House=Local && FPackageName::DoesPackageExist(Local) ? LoadObject<UStaticMesh>(nullptr,Local) : nullptr;
+        if(House && House->GetBounds().BoxExtent.GetMin()>0.01){
+            const FBoxSphereBounds Bounds=House->GetBounds();
+            const FVector Extent=Bounds.BoxExtent;
+            const FVector Bottom=Bounds.Origin-FVector(0,0,Extent.Z);
+            const FVector Target=HalfSize*Scale*1.09;
+            const FVector Fit(Target.X/Extent.X,Target.Y/Extent.Y,FMath::Sqrt(Target.X*Target.Y/(Extent.X*Extent.Y)));
+            Model->SetStaticMesh(House);
+            Model->SetRelativeTransform(FTransform(Rot,P-Rot.RotateVector(Bottom*Fit)-FVector(0,0,4),Fit));
+            ++LocalHouses;
+        }else{
+            const FString Path=FString::Printf(TEXT("/Game/Bellwater/Market/%s/StaticMeshes/%s"),Id,Id);
+            Model->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+            Model->SetRelativeTransform(FTransform(Rot,P,FVector(Scale)));
+        }
         Model->RegisterComponent();
     };
     Place(TEXT("inn"),{680,-1290,0},84,2.84,{162,165,116});
@@ -263,10 +332,13 @@ void Market(AActor* Land)
     Place(TEXT("cart"),{3160,-555,0},12,2.4,{21,30,27});
     Place(TEXT("bell_tower"),{5110,-1140,0},-12,4.4,{83,86,172});
     Place(TEXT("bell_tower"),{9890,445,0},30,3.1,{83,86,172});
+    const TCHAR* Round=TEXT("/Game/StylizedProvencal/Meshes/SM_House_01");
+    const TCHAR* Gable=TEXT("/Game/StylizedProvencal/Meshes/SM_House_02");
     for(double S:{-1.,1.}){
-        Place(TEXT("house_1"),{-670,S*1180,0},-S*90,3.3,{95,107,110});
-        Place(TEXT("house_1"),{2820,S*1310,0},-S*82,3.8,{95,107,110});
+        Place(TEXT("house_1"),{-670,S*1180,0},-S*90,3.3,{95,107,110},S<0 ? Round : Gable);
+        Place(TEXT("house_1"),{2820,S*1310,0},-S*82,3.8,{95,107,110},S<0 ? Gable : Round);
     }
+    if(bRender) UE_LOG(LogTemp,Display,TEXT("Bellwater market: %d Provencal house placements"),LocalHouses);
     if(bRender)
         if(auto* Motes=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/Variant_Horror/Blueprints/Light/Assets/NS_DustMote")))
             for(int I=0;I<5;I++)

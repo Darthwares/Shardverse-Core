@@ -10,6 +10,12 @@ For a friend on a trusted private network, close your local session and open **H
 
 From Terminal use `./Bellwater.command build` after updates, `./Bellwater.command server` for a standalone localhost server and `./Bellwater.command join` in another terminal for a local client. Stop a standalone server with Control-C. Logs are in Saved/Logs. The map uses an explicit BellMode override. Opening the project directly retains the separate home profile screen.
 
+## Client settings
+
+The Mac launcher reads [the shared graphics profiles](../Config/ShardGraphics.zsh). Balanced uses 80% internal resolution, TSR, virtual shadows, screen-space reflections and a 45 FPS cap. Economy targets 30 FPS at 66% with cheaper fog and reflections. Cinematic enables Lumen at native resolution and caps at 30. The latter is for comparisons on hardware with headroom. Use `SHARD_QUALITY=economy ./Bellwater.command` or `SHARD_QUALITY=cinematic ./Bellwater.command` to change the launch profile. The server needs no graphics configuration. Network clients started by the launcher limit background rendering to 12 FPS.
+
+Press F10 or Escape for settings. Escape first clears your selected target. Use up and down to choose a row and left and right to adjust interface scale, sensitivity, turning or the frame counter. The world keeps moving. The first three controls and the counter are stored locally for the normal launcher. Left drag looks around independently, right drag steers and both buttons together run forward. Click the middle button for auto-run and press W or S to cancel. A and D strafe by default. In classic mode they turn until you hold the right button.
+
 ## On the coast
 
 Walk with WASD, hold the right mouse button and drag to steer, jump with Space and adjust distance with the wheel. Near the first houses, use 5–8 to change class. Tab cycles nearby enemies. F selects an ally. Abilities use 1–4. Reach matters. Move close before using melee attacks.

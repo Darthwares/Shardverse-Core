@@ -19,7 +19,8 @@ if [[ "$mode" != server ]]; then
   fi
  done
  sourceArt="$root/Templates/TemplateResources/High/Characters/Content"
- for asset in Mannequins/Meshes/SKM_Manny_Simple.uasset Mannequins/Anims/Unarmed/ABP_Unarmed.uasset; do
+ for asset in Mannequins/Meshes/SKM_Manny_Simple.uasset Mannequins/Anims/Unarmed/ABP_Unarmed.uasset \
+              Mannequins/Anims/Unarmed/Attack/MM_Attack_{01,02}.uasset; do
   if [[ ! -f "Content/Characters/$asset" ]]; then
    if [[ ! -f "$sourceArt/$asset" ]]; then
     echo "Install Templates and Feature Packs for Unreal 5.9 in Epic Games Launcher."
@@ -43,7 +44,8 @@ fi
 mkdir -p Saved/Logs
 common=("-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" -NoSplash -NoLiveCoding -NoSteam -unattended)
 client() {
- "$editor" "$project" "$host:7777" -game -windowed -ResX=1440 -ResY=900 "${common[@]}" "-abslog=$PWD/Saved/Logs/Bellwater-client-$$.log"
+ source "$PWD/Config/ShardGraphics.zsh"
+ "$editor" "$project" "$host:7777" -game -BellClient "-ExecCmds=$shard_graphics" -windowed -ResX=1440 -ResY=900 "${common[@]}" "-abslog=$PWD/Saved/Logs/Bellwater-client-$$.log"
 }
 case "$mode" in
  join) client; exit $? ;;

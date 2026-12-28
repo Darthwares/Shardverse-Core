@@ -24,3 +24,10 @@ Content/Fonts/Expressway*.otf
 /Content/StylizedProvencal/
 /Content/Fab/
 /Content/FC_Coastal_Landscape/
+/Content/SwordAndShield_AnimSample_Free/
+/Content/BellwaterLocal/
+/Content/MetaHumans/
+/Tools/CharacterStudio/*
+!/Tools/CharacterStudio/Start.command
+!/Tools/CharacterStudio/CharacterStudio.uproject
+!/Tools/CharacterStudio/BeginNera.py

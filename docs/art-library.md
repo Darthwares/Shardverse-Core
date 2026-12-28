@@ -1,6 +1,6 @@
 # Bellwater art library
 
-The public build uses the redistributable art below and Unreal template resources from the engine installation. The full local art pass uses seven additional Fab listings. In the Editor, add the asset packs to a separate review project, inspect the assets and migrate the selected content with dependencies. Preserve the original mount paths. Skip maps, code and plugins. Review the applicable license when importing. Keep the raw marketplace assets out of public Git, release archives and community shard cards.
+The public build uses the redistributable art below and Unreal template resources from the engine installation. The full local art pass uses seven environment listings and an eighth listing for combat animation. In the Editor, add the asset packs to a separate review project, inspect the assets and migrate the selected content with dependencies. Preserve the original mount paths. Skip maps, code and plugins. Review the applicable license when importing. Keep the raw marketplace assets out of public Git, release archives and community shard cards.
 
 ## Public components
 
@@ -18,13 +18,13 @@ The public build uses the redistributable art below and Unreal template resource
 
 ## Local Fab layers
 
-Unreal 5.9's FabToolset reported a free Personal and Professional tier for each of these at selection time. The [Fab Standard License](https://www.fab.com/eula) controls use. Check the actual listing again before installation. No paid tiers or external scripts are needed.
+Unreal 5.9's FabToolset reported a free Personal and Professional tier for the seven environment listings at selection time. The [Fab Standard License](https://www.fab.com/eula) controls use. Check the actual listing again before installation. No paid tiers or external scripts are needed.
 
 | Source | Use in Bellwater |
 |---|---|
-| [StyleHex forest](https://www.fab.com/listings/3c1a31b6-e523-4a0f-97d0-26b0db69b6bc) | Two tree species along lowland paths |
+| [StyleHex forest](https://www.fab.com/listings/3c1a31b6-e523-4a0f-97d0-26b0db69b6bc) | Birch and broadleaf, two silhouettes each, along lowland paths |
 | [StyleHex foliage](https://www.fab.com/listings/b494d1c5-8d02-48c4-9038-54bb8970a26f) | Plant clusters near the market |
-| [Stylized Fantasy Provencal](https://www.fab.com/listings/ced19ea1-31ed-437f-ae64-2b6b1561fede) | Shrines, watchtowers, barns, cypress, market wares |
+| [Stylized Fantasy Provencal](https://www.fab.com/listings/ced19ea1-31ed-437f-ae64-2b6b1561fede) | Shrines, watchtowers, barns, cypress, market wares, four house placements from SM_House_01 and SM_House_02, and three crate variants |
 | [Coastal Landscape](https://www.fab.com/listings/fe1373c0-969d-4ebf-a8f0-9468fd29d239) | Ocean material. The sample level is separate from Bellwater. |
 | [Quixel Nordic cliff](https://www.fab.com/listings/b8f36286-30a9-4ed9-a770-bf27023505c1) | High tier cliff faces |
 | [Quixel mossy rock](https://www.fab.com/listings/de298beb-865c-4417-8dc6-2cf6ea49cfb6) | High tier roadside banks |
@@ -41,7 +41,7 @@ UE_ROOT="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 
 ## Art review and performance
 
-Unreal's [Mac feature matrix](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine) lists Nanite and virtual shadows as beta on M2 and newer. The project selects software Lumen, mesh distance fields, virtual shadow maps and TSR. Check visualizers and GPU timings on the target device. The landscape mesh, coastline, rock and grove have Nanite enabled. The server loads collision meshes and skips ornamental placement.
+Unreal's [Mac feature matrix](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine) lists Nanite and virtual shadows as beta on M2 and newer. The project supports software Lumen, mesh distance fields, virtual shadow maps and TSR. The balanced client disables Lumen for frame pacing on the test Mac. Check visualizers and GPU timings on the target device. The landscape mesh, coastline, rock and grove have Nanite enabled. The server loads collision meshes and skips ornamental placement.
 
 The current road test caught an abrupt drop before the causeway. The dry landing now reaches the first retractable stone. Material checks also caught missing instancing flags on the scan pack. Frame time after shader warmup, memory on a small home server, offline packaging and comparable shadows across hardware remain open.
 
@@ -67,3 +67,17 @@ pwd
 Keep each glTF beside its matching binary. Reimport Reach and Headland into their existing Unreal assets. Preserve metre conversion, material overrides, complex collision as simple and Nanite. Check the market seam and the landing on both sides of the first crossing before committing. The high road and its foliage share the elevation function in Source/Shardverse/Region.h. Rebuild both the mesh and the executable after changing it.
 
 The flood surface is a project material with two moving samples of the engine water normal and a depth fade over submerged paving. The normal is referenced from the engine installation. The coastal Fab material is used for the open sea.
+
+## Movement and sword attacks
+
+The player uses the UE High Characters template, its directional blend space, foot placement, jumping and landing. The template's two unarmed attacks are a fallback. The local build uses DOGUN's [Free Sword and Shield Animation Pack](https://www.fab.com/listings/6e1bc550-9e9d-45e7-a36a-a3bfd50dac85), listed under CC BY. The two in-place combo sequences were copied, stripped of sample notification tracks, made compatible with the installed template skeleton and timed for Bellwater. The server owns all damage. Keep credit in distributions that use these animations. The pack is a reference for weapon motion. A dedicated dual-wield animation set and layered moving attacks are still needed.
+
+To reproduce this optional layer in a private checkout, install templates with the launcher, add the reviewed asset pack to a scratch project and migrate its in-place combo animations and skeleton with dependencies. Run the PrepareFab command above with Tools/PrepareSwords.py as the script. That script updates the imported sample skeleton's compatibility list and writes local clips. Verify both "Bellwater melee ready" lines and montage playback. No sample map, game mode or gameplay Blueprint is required by Bellwater.
+
+## MetaHuman appearance
+
+Install [MetaHuman Creator Core Data](https://dev.epicgames.com/documentation/metahuman/getting-started-with-metahuman-creator-in-unreal-engine) and enable Creator in a private authoring project. Choose [UE Optimized](https://dev.epicgames.com/documentation/metahuman/metahumans-in-unreal-engine), review card hair and LODs, and use a clothed character with a body compatible with the project animation graph. Verify actual retargeting and the hand and foot poses before adoption. A creator source package alone cannot be used as an in-game actor.
+
+The optional player adapter accepts one reviewed nonreplicated character at /Game/MetaHumans/Nera/BP_Nera. Keep assembly assets and dependencies private. See Source/Shardverse/PlayerAppearance.inl for the configuration entry and validation. The local hero drives body pose and the assembly keeps its face and outfit components. Other players retain template visuals. This path is unverified until an assembled asset passes locomotion, face, clothing, multiplayer and performance checks. No facial performance has been captured.
+
+[Start Character Studio](../Tools/CharacterStudio/Start.command) checks for Core Data before opening an isolated authoring project. The starter script preserves any existing Nera source. It creates an editable source only when the engine confirms the data is installed. The first run was blocked by the missing optional content, so source creation, assembly and facial animation still require validation. Keep authored content outside the shared repository.

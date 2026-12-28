@@ -1,5 +1,8 @@
 #include "Bell.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Region.h"
+#include "Misc/App.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Misc/PackageName.h"
 #include "TimerManager.h"
@@ -10,6 +13,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimMontage.h"
 #include "Engine/SkeletalMesh.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
@@ -42,6 +46,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Modules/ModuleManager.h"
 #include "Net/UnrealNetwork.h"
+#include "PlayerAppearance.inl"
 
 namespace
 {
@@ -150,7 +155,8 @@ void ATideState::UpdateSky()
     const FLinearColor Fire(1,.46,.18),Clear(1,.91,.77),Blue(.34,.51,.95);
     const FLinearColor Tint=FMath::Lerp(Blue,FMath::Lerp(Clear,Fire,Warm),Day);
     const FRotator Angle(-FMath::Max(4.,FMath::Abs(C.Light)*52),-123+(C.Hour-8)*12,0);
-    Sun->SetActorRotation(Angle);
+    // Small angular changes invalidate the directional shadow cache.
+    if(!Sun->GetActorRotation().Equals(Angle,.32)) Sun->SetActorRotation(Angle);
     Sun->GetLightComponent()->SetLightColor(Tint);
     Sun->GetLightComponent()->SetIntensity((.42f+Day*5.9f)*(1-.76f*Cloud));
     Sky->GetLightComponent()->SetIntensity(.42f+Day*.93f);
@@ -181,8 +187,7 @@ void ATideState::ShowRain()
     Rain->SetVisibility(Storm>.28);
     if(Storm<=.28) return;
     const FVector Origin=PC->PlayerCameraManager->GetCameraLocation();
-    TArray<FTransform> Drops;
-    Drops.Reserve(350);
+    Drops.Reset(350);
     FRandomStream Seed(5901);
     for(int I=0;I<350;I++){
         float Z=FMath::Fmod(Seconds*1120+Seed.FRand()*1300,1300.f);
@@ -212,6 +217,28 @@ void AQuayCrate::BeginPlay()
     auto* Body=CastChecked<UStaticMeshComponent>(RootComponent);
     Body->SetMassOverrideInKg(NAME_None,32,true);
     if(GetNetMode()==NM_DedicatedServer)return;
+    // Keep Chaos on the same collision cube on every peer. One authored mesh
+    // replaces the 16 separate planks and braces on equipped clients.
+    const int Variant=1+FMath::Abs(FMath::RoundToInt((GetActorLocation().X-920)/512))%3;
+    const FString Crate=FString::Printf(TEXT("/Game/StylizedProvencal/Meshes/SM_Crate_0%d"),Variant);
+    if(FPackageName::DoesPackageExist(Crate)){
+        auto* Model=LoadObject<UStaticMesh>(nullptr,*Crate);
+        if(Model && Model->GetBounds().BoxExtent.GetMin()>.1){
+            const auto Bounds=Model->GetBounds();
+            const FVector Scale=FVector(50)/Bounds.BoxExtent;
+            auto* Shell=NewObject<UStaticMeshComponent>(this);
+            Shell->SetupAttachment(Body);
+            Shell->SetStaticMesh(Model);
+            Shell->SetRelativeScale3D(Scale);
+            Shell->SetRelativeLocation(-Bounds.Origin*Scale);
+            Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Shell->SetCanEverAffectNavigation(false);
+            Shell->RegisterComponent();
+            Body->SetVisibility(false,false);
+            Body->SetCastShadow(false);
+            return;
+        }
+    }
     Body->SetMaterial(0,Finish(TEXT("Timber")));
     for(double S:{-1.,1.}){
         for(double Edge:{-44.,44.}){
@@ -261,7 +288,7 @@ void ATideState::BeginPlay()
     if (HasAuthority())
     {
         FString Saved;
-        if (FFileHelper::LoadFileToString(Saved,*SavePath()))
+        if (!(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget"))) && FFileHelper::LoadFileToString(Saved,*SavePath()))
         {
             TArray<FString> Parts;
             int N=Saved.ParseIntoArrayWS(Parts);
@@ -272,7 +299,7 @@ void ATideState::BeginPlay()
                 Shards=Digit(1); Verdict=Digit(2); Names=Legacy?0:Digit(3);
                 UE_LOG(LogTemp,Display,TEXT("Bellwater restored %d %d %d"),Shards,Verdict,Names);
             }
-            else { bSaveFailure=true; UE_LOG(LogTemp,Error,TEXT("Invalid Bellwater save. Preserving file.")); }
+            else { bInvalidHistory=bSaveFailure=true; UE_LOG(LogTemp,Error,TEXT("Invalid Bellwater save. Preserving file.")); }
         }
     }
     if(HasAuthority()){
@@ -289,6 +316,10 @@ void ATideState::BeginPlay()
         auto* W=GetWorld();
         Sun=W->SpawnActor<ADirectionalLight>();
         Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+        if(auto* Key=Cast<UDirectionalLightComponent>(Sun->GetLightComponent())){
+            Key->SetLightSourceAngle(1.1f);
+            Key->SetDynamicShadowDistanceMovableLight(9500.f);
+        }
         Fog=W->SpawnActor<AExponentialHeightFog>();
         Fog->GetComponent()->SetMobility(EComponentMobility::Movable);
         Fog->GetComponent()->SetVolumetricFog(true);
@@ -317,7 +348,10 @@ void ATideState::BeginPlay()
         Rain->SetCanEverAffectNavigation(false);
         Rain->RegisterComponent();
         FTimerHandle Drizzle;
-        W->GetTimerManager().SetTimer(Drizzle,this,&ATideState::ShowRain,1.f/30,true);
+        FTimerManagerTimerParameters RainTimer;
+        RainTimer.bLoop=true;
+        RainTimer.bMaxOncePerFrame=true;
+        W->GetTimerManager().SetTimer(Drizzle,this,&ATideState::ShowRain,1.f/30,RainTimer);
         UpdateSky();
         Sky->GetLightComponent()->RecaptureSky();
         FTimerHandle Handle;
@@ -389,12 +423,15 @@ FVector ATideState::Witness() const
 }
 FString ATideState::SavePath() const
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("BellReview")) ||
+       FParse::Param(FCommandLine::Get(),TEXT("BellSurvey")))
+        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("SaveGames"),TEXT("BellwaterReview.sav"));
     return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("SaveGames"),
         FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) ? TEXT("BellwaterTest.sav") : TEXT("Bellwater.sav"));
 }
 void ATideState::Persist()
 {
-    if(!HasAuthority() || bSaveFailure) return;
+    if(!HasAuthority() || bInvalidHistory || (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget")))) return;
     const FString Path=SavePath(), Temp=Path+TEXT(".next");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
     if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("Bellwater2 %d %d %d"),Shards,Verdict,Names),*Temp)
@@ -403,7 +440,10 @@ void ATideState::Persist()
         bSaveFailure=true;
         UE_LOG(LogTemp,Error,TEXT("Could not save Bellwater."));
     }
-    else UE_LOG(LogTemp,Display,TEXT("Bellwater saved %d %d %d"),Shards,Verdict,Names);
+    else {
+        bSaveFailure=false;
+        UE_LOG(LogTemp,Display,TEXT("Bellwater saved %d %d %d"),Shards,Verdict,Names);
+    }
 }
 void ATideState::OnTide()
 {
@@ -442,7 +482,16 @@ ATidekeeper::ATidekeeper()
     Eye->PostProcessSettings.AutoExposureBias=-.45f;
     Eye->FieldOfView=78;
     Eye->SetupAttachment(Boom, USpringArmComponent::SocketName);
-    GetCharacterMovement()->MaxWalkSpeed = 540;
+    // The unarmed blend space reads strafe direction relative to pawn yaw.
+    auto* Movement = GetCharacterMovement();
+    Movement->bOrientRotationToMovement = false;
+    Movement->MaxWalkSpeed = 540;
+    Movement->MaxAcceleration = 3200;
+    Movement->BrakingDecelerationWalking = 2400;
+    Movement->AirControl = .28f;
+    Movement->BrakingDecelerationFalling = 520;
+    // Offscreen actors still finish their attacks without evaluating the foot IK graph.
+    GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
 }
 void ATidekeeper::BeginPlay()
 {
@@ -465,9 +514,26 @@ void ATidekeeper::BeginPlay()
         return;
     }
     GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-88),FRotator(0,-90,0));
-    GetMesh()->SetSkeletalMesh(Rig);
-    GetMesh()->SetAnimInstanceClass(Locomotion);
-    for(int I=0;I<GetMesh()->GetNumMaterials();++I)
+    const bool bHuman=TryBellwaterHuman(this,Locomotion);
+    if(!bHuman){
+        GetMesh()->SetSkeletalMesh(Rig);
+        GetMesh()->SetAnimInstanceClass(Locomotion);
+    }
+    // Preload both clips outside combat. The server alone resolves damage and movement.
+    Melee[0]=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01"));
+    Melee[1]=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02"));
+    for(int I=0;I<2;++I){
+        const FString Clip=FString::Printf(TEXT("/Game/BellwaterLocal/Combat/Slash%d"),I+1);
+        if(FPackageName::DoesPackageExist(Clip)){
+            auto* Motion=LoadObject<UAnimSequence>(nullptr,*Clip);
+            auto* Skeleton=GetMesh()->GetSkeletalMeshAsset()->GetSkeleton();
+            if(Motion && Skeleton && Motion->GetSkeleton() && Skeleton->IsCompatibleForRuntime(Motion->GetSkeleton())){
+                Melee[I]=Motion;
+                UE_LOG(LogTemp,Display,TEXT("Bellwater melee ready: %s"),*Clip);
+            }else UE_LOG(LogTemp,Warning,TEXT("Incompatible stance: %s"),*Clip);
+        }
+    }
+    if(!bHuman) for(int I=0;I<GetMesh()->GetNumMaterials();++I)
         if(auto* Dye=GetMesh()->CreateDynamicMaterialInstance(I))
             Dye->SetVectorParameterValue(TEXT("Paint Tint"),I?FLinearColor(.032,.137,.182):FLinearColor(.057,.066,.102));
     Equip();
@@ -523,6 +589,62 @@ void ATidekeeper::Controls()
     if (!PC)
         return;
 #if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget"))){
+        if(!bCameraReady){
+            const bool Ridge=FParse::Param(FCommandLine::Get(),TEXT("BellRidge"));
+            if(Ridge){
+                const double Y=Coast::Ridge(-1160);
+                SetActorLocation({-116000,100*Y,100*Coast::Height(-1160,Y)+150},false,nullptr,ETeleportType::TeleportPhysics);
+            }
+            PC->SetControlRotation(FRotator(-9,Ridge?-24:0,0));
+            bCameraReady=true;
+        }
+        return;
+    }
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellReview"))){
+        // Exercise ability, animation and camera paths against local actors.
+        const float T=GetWorld()->GetTimeSeconds();
+        if(T<NextTest) return;
+        if(SurveyStep==0){
+            PC->SetControlRotation(FRotator(-9,0,0));
+            NextTest=T+12;
+        }else if(SurveyStep==1){
+            FScreenshotRequest::RequestScreenshot(true);
+            NextTest=T+1;
+        }else if(SurveyStep==2){
+            Settings=true;
+            NextTest=T+1;
+        }else if(SurveyStep==3){
+            FScreenshotRequest::RequestScreenshot(true);
+            NextTest=T+1;
+        }else if(SurveyStep==4){
+            Settings=false;
+            float Best=1.e9f;
+            for(TActorIterator<ATidekeeper> It(GetWorld());It;++It)
+                if(It->bWisp && GetDistanceTo(*It)<Best){FocusUnit=*It; Best=GetDistanceTo(*It);}
+            if(!FocusUnit){UE_LOG(LogTemp,Error,TEXT("Review has no target")); PC->ConsoleCommand(TEXT("quit"));return;}
+            SetActorLocation(FocusUnit->GetActorLocation()-FVector(170,0,0),false,nullptr,ETeleportType::TeleportPhysics);
+            NextTest=T+.35f;
+        }else if(SurveyStep==5 || SurveyStep==7){
+            Invoke(SurveyStep==5?0:1,FocusUnit);
+            NextTest=T+.25f;
+        }else if(SurveyStep==6 || SurveyStep==8){
+            UE_LOG(LogTemp,Display,TEXT("Bellwater review: montage %d, target health %d"),
+                MeleePose && GetMesh()->GetAnimInstance()->Montage_IsPlaying(MeleePose), FocusUnit?FocusUnit->Health:-1);
+            FScreenshotRequest::RequestScreenshot(true);
+            NextTest=T+1.1f;
+        }else if(SurveyStep==9){
+            Jump();
+            AddMovementInput(GetActorRightVector(),1);
+            NextTest=T+.2f;
+        }else if(SurveyStep==10){
+            UE_LOG(LogTemp,Display,TEXT("Bellwater review: jump %d"),GetCharacterMovement()->IsFalling());
+            FScreenshotRequest::RequestScreenshot(true);
+            NextTest=T+1;
+        }else PC->ConsoleCommand(TEXT("quit"));
+        ++SurveyStep;
+        return;
+    }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellSurvey"))){
         auto* State=GetWorld()->GetGameState<ATideState>();
         const double Now=GetWorld()->GetTimeSeconds();
@@ -590,17 +712,73 @@ void ATidekeeper::Controls()
         return;
     }
 #endif
-    if(!bCameraReady){PC->SetControlRotation(FRotator(-8,0,0)); bCameraReady=true;}
-    float X, Y;
-    PC->GetInputMouseDelta(X, Y);
-    if(PC->IsInputKeyDown(EKeys::RightMouseButton)){
-        AddControllerYawInput(X);
-        AddControllerPitchInput(-Y);
+    if(!bCameraReady){
+        PC->SetControlRotation(FRotator(-8,0,0));
+        bCameraReady=true;
+        if(GetNetMode()!=NM_ListenServer && FParse::Param(FCommandLine::Get(),TEXT("BellClient"))){
+            GConfig->GetInt(TEXT("Shardverse.View"),TEXT("Scale"),UIStep,GGameUserSettingsIni);
+            GConfig->GetInt(TEXT("Shardverse.View"),TEXT("Sensitivity"),LookStep,GGameUserSettingsIni);
+            GConfig->GetBool(TEXT("Shardverse.View"),TEXT("ShowTimings"),ShowTimings,GGameUserSettingsIni);
+            GConfig->GetBool(TEXT("Shardverse.View"),TEXT("ClassicTurning"),ClassicTurning,GGameUserSettingsIni);
+            UIStep=FMath::Clamp(UIStep,-2,3);
+            LookStep=FMath::Clamp(LookStep,1,10);
+        }
     }
     auto Down = [PC](FKey K) { return int(PC->IsInputKeyDown(K)); };
     auto Tap = [PC](FKey K) { return PC->WasInputKeyJustPressed(K); };
-    AddMovementInput(GetActorForwardVector(), Down(EKeys::W) - Down(EKeys::S));
-    AddMovementInput(GetActorRightVector(), Down(EKeys::D) - Down(EKeys::A));
+    if(Tap(EKeys::F10) || Tap(EKeys::Escape)){
+        if(!Settings && FocusUnit && Tap(EKeys::Escape)) FocusUnit=nullptr;
+        else Settings=!Settings;
+        AutoRun=false;
+    }
+    if(Settings){
+        Boom->bUsePawnControlRotation=true;
+        StopJumping();
+        const int Dir=Tap(EKeys::Right)-Tap(EKeys::Left);
+        Setting=(Setting+4+Tap(EKeys::Down)-Tap(EKeys::Up))%4;
+        if(Dir){
+            if(Setting==0) UIStep=FMath::Clamp(UIStep+Dir,-2,3);
+            if(Setting==1) LookStep=FMath::Clamp(LookStep+Dir,1,10);
+            if(Setting==2) ClassicTurning=!ClassicTurning;
+            if(Setting==3) ShowTimings=!ShowTimings;
+            GConfig->SetInt(TEXT("Shardverse.View"),TEXT("Scale"),UIStep,GGameUserSettingsIni);
+            GConfig->SetInt(TEXT("Shardverse.View"),TEXT("Sensitivity"),LookStep,GGameUserSettingsIni);
+            GConfig->SetBool(TEXT("Shardverse.View"),TEXT("ShowTimings"),ShowTimings,GGameUserSettingsIni);
+            GConfig->SetBool(TEXT("Shardverse.View"),TEXT("ClassicTurning"),ClassicTurning,GGameUserSettingsIni);
+            GConfig->Flush(false,GGameUserSettingsIni);
+        }
+        return;
+    }
+    float X, Y;
+    PC->GetInputMouseDelta(X, Y);
+    const bool Right=Down(EKeys::RightMouseButton),Left=Down(EKeys::LeftMouseButton);
+    const float Sensitivity=LookStep*.055f;
+    auto Look=PC->GetControlRotation();
+    if(Left && !Right){
+        // Free look operates on the spring arm. Movement direction stays authoritative.
+        auto Orbit=Boom->bUsePawnControlRotation ? Look : Boom->GetComponentRotation();
+        Orbit.Pitch=FRotator::NormalizeAxis(Orbit.Pitch);
+        Orbit.Yaw+=X*Sensitivity;
+        Orbit.Pitch=FMath::Clamp(Orbit.Pitch-Y*Sensitivity,-72.f,52.f);
+        Boom->bUsePawnControlRotation=false;
+        Boom->SetWorldRotation(Orbit);
+    }else{
+        if(!Boom->bUsePawnControlRotation && Right) Look=Boom->GetComponentRotation();
+        Boom->bUsePawnControlRotation=true;
+        if(Right){
+            Look.Yaw+=X*Sensitivity;
+            Look.Pitch=FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch)-Y*Sensitivity,-72.f,52.f);
+        }
+    }
+    const int Side=Down(EKeys::D)-Down(EKeys::A);
+    const bool Turn=ClassicTurning && !Right;
+    if(Turn) Look.Yaw+=Side*155.f*GetWorld()->GetDeltaSeconds();
+    PC->SetControlRotation(Look);
+    if(Tap(EKeys::MiddleMouseButton)) AutoRun=!AutoRun;
+    if(Down(EKeys::W) || Down(EKeys::S)) AutoRun=false;
+    const bool Forward=AutoRun || Down(EKeys::W) || (Left && Right);
+    AddMovementInput(GetActorForwardVector(),Down(EKeys::S)?-1.f:float(Forward));
+    AddMovementInput(GetActorRightVector(),Turn?0:Side);
     if (Tap(EKeys::SpaceBar))
         Jump();
     if (!Down(EKeys::SpaceBar))
@@ -722,7 +900,17 @@ void ATidekeeper::Flash_Implementation(int32 Slot, ATidekeeper *Unit)
     if(School==Tide::Blades){
         SlashStart=GetWorld()->GetTimeSeconds();
         SlashHand=Slot%2;
-        if(Slot<2) return;
+        if(Slot==0 || Slot==1){
+            // The template attacks occupy the full body. Preserve the directional
+            // gait while running and the jump graph while airborne.
+            auto* Anim=GetMesh()->GetAnimInstance();
+            if(Anim && Melee[Slot] && GetCharacterMovement()->IsMovingOnGround() && GetVelocity().SizeSquared2D()<900.){
+                Anim->SetRootMotionMode(ERootMotionMode::IgnoreRootMotion);
+                const float Rate=FMath::Clamp(Melee[Slot]->GetPlayLength()/.68f,.85f,1.8f);
+                MeleePose=Anim->PlaySlotAnimationAsDynamicMontage(Melee[Slot],TEXT("DefaultSlot"),.07f,.14f,Rate);
+            }
+            return;
+        }
     }
     const FVector Start=GetActorLocation()+FVector(0,0,45);
     const FVector End=Unit->GetActorLocation();
@@ -747,6 +935,8 @@ void ATidekeeper::Simulate(float Delta)
         GetCharacterMovement()->StopMovementImmediately();
         if (Now >= Wake)
         {
+            HuntTarget.Reset();
+            NextSight = -1.f;
             SetActorLocation(Home, false, nullptr, ETeleportType::TeleportPhysics);
             Health = bWisp ? 75 : 100;
             Energy = 100;
@@ -767,23 +957,62 @@ void ATidekeeper::Simulate(float Delta)
         }
         return;
     }
-    ATidekeeper *Prey = nullptr;
-    float Nearest = 1050;
-    for (TActorIterator<ATidekeeper> It(GetWorld()); It; ++It)
-    {
-        float D = GetDistanceTo(*It);
-        if (!It->bWisp && It->Health > 0 && D < Nearest)
-        {
-            Nearest = D;
-            Prey = *It;
-        }
-    }
     if (Now < RootUntil)
         return;
-    if (Prey && Nearest < 155)
+
+    const FVector Here = GetActorLocation();
+    auto Visible = [&](const ATidekeeper* Candidate)
+    {
+        FCollisionQueryParams Query;
+        Query.AddIgnoredActor(this);
+        Query.AddIgnoredActor(Candidate);
+        return !GetWorld()->LineTraceTestByChannel(Here, Candidate->GetActorLocation(), ECC_Visibility, Query);
+    };
+    ATidekeeper* Prey = HuntTarget.Get();
+    if (Prey && (Prey->Health <= 0 || !Prey->IsPlayerControlled() || GetSquaredDistanceTo(Prey) > 1150. * 1150.))
+    {
+        HuntTarget.Reset();
+        Prey = nullptr;
+    }
+    // Spread first scans across the interval. Movement and attack cooldowns still run every tick.
+    constexpr float SightInterval = .2f;
+    if (NextSight < 0)
+        NextSight = Now + SightInterval * (GetUniqueID() % 11) / 11.f;
+    if (Now >= NextSight)
+    {
+        NextSight = Now + SightInterval;
+        if (Prey && !Visible(Prey))
+            Prey = nullptr;
+
+        // A small retention band keeps two nearby players from continually swapping aggro.
+        double BestSq = 1050. * 1050.;
+        if (Prey)
+            BestSq = FMath::Min(BestSq, GetSquaredDistanceTo(Prey) * .81);
+        for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        {
+            auto* PC = It->Get();
+            auto* Candidate = PC ? Cast<ATidekeeper>(PC->GetPawn()) : nullptr;
+            if (!IsValid(Candidate) || Candidate == Prey || Candidate->bWisp || Candidate->Health <= 0)
+                continue;
+            const double DistSq = GetSquaredDistanceTo(Candidate);
+            if (DistSq < BestSq && Visible(Candidate))
+            {
+                BestSq = DistSq;
+                Prey = Candidate;
+            }
+        }
+        HuntTarget = Prey;
+    }
+    if (Prey && GetSquaredDistanceTo(Prey) < 155. * 155.)
     {
         if (Now >= Bite)
         {
+            // A crate or wall can enter the attack line between scheduled sight checks.
+            if (!Visible(Prey))
+            {
+                HuntTarget.Reset();
+                return;
+            }
             Bite = Now + 1.7f;
             Prey->Health = FMath::Max(0, Prey->Health - 10);
             if (!Prey->Health)
@@ -794,13 +1023,23 @@ void ATidekeeper::Simulate(float Delta)
     {
         FVector Goal = Prey ? Prey->GetActorLocation() : Home;
         Goal.Z = Home.Z;
-        SetActorLocation(FMath::VInterpConstantTo(GetActorLocation(), Goal, Delta, 215), true);
+        if (!Here.Equals(Goal, .1))
+            SetActorLocation(FMath::VInterpConstantTo(Here, Goal, Delta, 215), true);
     }
 }
 void ATidekeeper::Tick(float Delta)
 {
     Super::Tick(Delta);
     Equip();
+    if(MeleePose){
+        auto* Anim=GetMesh()->GetAnimInstance();
+        if(!Anim || !Anim->Montage_IsPlaying(MeleePose)) MeleePose=nullptr;
+        else if(!Health || School!=Tide::Blades || !GetCharacterMovement()->IsMovingOnGround() ||
+                GetVelocity().SizeSquared2D()>=900.){
+            Anim->Montage_Stop(.09f,MeleePose);
+            MeleePose=nullptr;
+        }
+    }
     if(School==Tide::Blades && Gear.Num()==2){
         const float Phase=FMath::Clamp((GetWorld()->GetTimeSeconds()-SlashStart)/.38f,0.f,1.f);
         for(int Hand=0;Hand<2;Hand++){
@@ -822,10 +1061,25 @@ void ATidekeeper::Tick(float Delta)
         GetCharacterMovement()->DisableMovement();
     if (!bWisp && Health && GetCharacterMovement()->MovementMode == MOVE_None)
         GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    if(IsHidden()!=!Health) SetBellwaterHumanHidden(this,!Health);
     SetActorHiddenInGame(!Health);
     SetActorEnableCollision(Health > 0);
-    if (!bWisp && IsLocallyControlled() && Health)
-        Controls();
+    if(!bWisp && IsLocallyControlled()){
+        if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellClient"))){
+            const bool Background=!FApp::HasFocus();
+            if(bThrottled!=Background){
+                auto* Cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+                if(Cap){
+                    if(Background) ForegroundCap=Cap->GetFloat();
+                    Cap->Set(Background?12.f:ForegroundCap,ECVF_SetByConsole);
+                }
+                bThrottled=Background;
+                AutoRun=false;
+            }
+        }
+        if(Health && !bThrottled) Controls();
+        else AutoRun=false;
+    }
 }
 void ABellHUD::DrawHUD()
 {
@@ -834,7 +1088,10 @@ void ABellHUD::DrawHUD()
     auto *GS = GetWorld()->GetGameState<ATideState>();
     if (!P || !Canvas || !GS)
         return;
-    float W = Canvas->SizeX, H = Canvas->SizeY;
+    const float Base=FMath::Clamp(Canvas->SizeY/900.f,1.f,1.65f);
+    const float Scale=FMath::Min(Base*(1.f+.1f*P->UIStep),FMath::Min(Canvas->SizeX/960.f,Canvas->SizeY/565.f));
+    if(Scale<=0) return;
+    const float W=Canvas->SizeX/Scale,H=Canvas->SizeY/Scale;
     if(!Face){
         FShardTheme Theme;
         Face=GEngine->GetSmallFont();
@@ -858,8 +1115,14 @@ void ABellHUD::DrawHUD()
     }
     const FLinearColor Back(.004,.009,.022,.9), Rim(.53,.32,.12), TextGold(.96,.69,.33), TextIvory(.99,.91,.75);
     const FLinearColor Hue[]={{1,.52,.1},{.26,.76,1},{.31,.99,.69},{.82,.45,1}};
+    auto Rect=[&](FLinearColor Color,float X,float Y,float L,float D){
+        DrawRect(Color,X*Scale,Y*Scale,L*Scale,D*Scale);
+    };
+    auto Line=[&](float X,float Y,float X2,float Y2,FLinearColor Color,float Thickness){
+        DrawLine(X*Scale,Y*Scale,X2*Scale,Y2*Scale,Color,Thickness*Scale);
+    };
     auto LabelText=[&](const FString& Text,FLinearColor Color,float X,float Y){
-        DrawText(Text,Color,X,Y,Face);
+        DrawText(Text,Color,X*Scale,Y*Scale,Face,Scale);
     };
     auto Center=[&](const FString& Text,FLinearColor Color,float X,float Y){
         float Width,Height;
@@ -868,20 +1131,20 @@ void ABellHUD::DrawHUD()
     };
     auto Glyph=[&](int I,float X,float Y,float Size,FLinearColor Tint){
         if(Runes.IsValidIndex(I) && Runes[I])
-            DrawTexture(Runes[I],X,Y,Size,Size,0,0,1,1,Tint);
+            DrawTexture(Runes[I],X*Scale,Y*Scale,Size*Scale,Size*Scale,0,0,1,1,Tint);
     };
     auto Jewel=[&](float X,float Y,float R,FLinearColor Tint){
-        DrawLine(X-R,Y,X,Y-R,Tint,1.5);
-        DrawLine(X,Y-R,X+R,Y,Tint,1.5);
-        DrawLine(X+R,Y,X,Y+R,Tint,1.5);
-        DrawLine(X,Y+R,X-R,Y,Tint,1.5);
+        Line(X-R,Y,X,Y-R,Tint,1.5);
+        Line(X,Y-R,X+R,Y,Tint,1.5);
+        Line(X+R,Y,X,Y+R,Tint,1.5);
+        Line(X,Y+R,X-R,Y,Tint,1.5);
     };
     auto Panel=[&](float X,float Y,float L,float D){
-        DrawRect(Back,X,Y,L,D);
-        DrawRect(Rim,X,Y,L,1);
-        DrawRect(Rim,X,Y+D-1,L,1);
+        Rect(Back,X,Y,L,D);
+        Rect(Rim,X,Y,L,1);
+        Rect(Rim,X,Y+D-1,L,1);
         for(float Edge:{X,X+L-1}){
-            DrawRect(Rim,Edge,Y,1,D);
+            Rect(Rim,Edge,Y,1,D);
             for(float V:{Y,Y+D-1})Jewel(Edge,V,2,TextGold);
         }
     };
@@ -893,16 +1156,16 @@ void ABellHUD::DrawHUD()
         Glyph(U->bWisp?20:16+U->School,X+15,Y+14,28,Tint);
         LabelText(Label,TextIvory,X+61,Y+6);
         Center(FString::FromInt(U->Health),Tint,X+218,Y+6);
-        DrawRect({.055,.06,.09},X+61,Y+27,166,10);
-        DrawRect(U->bWisp?Coral:Teal,X+61,Y+27,166.f*U->Health/(U->bWisp?75:100),10);
-        DrawRect({1,1,1,.24},X+61,Y+27,166.f*U->Health/(U->bWisp?75:100),2);
-        if(!U->bWisp) DrawRect({.126,.347,.91},X+61,Y+41,1.66f*U->Energy,5);
+        Rect({.055,.06,.09},X+61,Y+27,166,10);
+        Rect(U->bWisp?Coral:Teal,X+61,Y+27,166.f*U->Health/(U->bWisp?75:100),10);
+        Rect({1,1,1,.24},X+61,Y+27,166.f*U->Health/(U->bWisp?75:100),2);
+        if(!U->bWisp) Rect({.126,.347,.91},X+61,Y+41,1.66f*U->Energy,5);
     };
-    Frame(P,24,23,FString(UTF8_TO_TCHAR(Tide::Titles[P->School])));
+    Frame(P,W/2-406,H-160,FString(UTF8_TO_TCHAR(Tide::Titles[P->School])));
     if (IsValid(P->FocusUnit.Get()))
     {
         auto *U = P->FocusUnit.Get();
-        Frame(U, W/2-120, 23, U->bWisp ? TEXT("Salt echo") : TEXT("Companion"));
+        Frame(U, W/2+165, H-160, U->bWisp ? TEXT("Salt echo") : TEXT("Companion"));
         FVector2D Pos;
         if (PlayerOwner->ProjectWorldLocationToScreen(U->GetActorLocation() + FVector(0, 0, 106), Pos, true))
             DrawText(TEXT("v"), TextGold, Pos.X - 6, Pos.Y, nullptr, 1.7);
@@ -911,15 +1174,16 @@ void ABellHUD::DrawHUD()
         if(!It->bWisp || !It->Health || P->GetDistanceTo(*It)>2150) continue;
         FVector2D Pt;
         if(PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,76),Pt,true)){
+            Pt/=Scale;
             const bool Selected=P->FocusUnit.Get()==*It;
-            DrawRect(Selected?TextGold:Back,Pt.X-33,Pt.Y-2,66,9);
-            DrawRect(Back,Pt.X-31,Pt.Y,62,5);
-            DrawRect(Coral,Pt.X-31,Pt.Y,62*It->Health/75.f,5);
+            Rect(Selected?TextGold:Back,Pt.X-33,Pt.Y-2,66,9);
+            Rect(Back,Pt.X-31,Pt.Y,62,5);
+            Rect(Coral,Pt.X-31,Pt.Y,62*It->Health/75.f,5);
         }
     }
     int Row = 0;
     for (TActorIterator<ATidekeeper> It(GetWorld()); It; ++It)
-        if (*It != P && !It->bWisp)
+        if (*It != P && !It->bWisp && 90+65*Row+57<H-215)
             Frame(*It, 24, 90 + 65 * Row++, FString(UTF8_TO_TCHAR(Tide::Titles[It->School])));
     float Now = GS->GetServerWorldTimeSeconds();
     for (int I = 0; I < 4; ++I)
@@ -930,14 +1194,17 @@ void ABellHUD::DrawHUD()
         const bool Ready=Left<=0 && P->Energy>=S.Cost;
         const FLinearColor Tint=Ready?Hue[I]:FLinearColor(.28,.27,.3);
         Panel(X+3,Y,72,87);
-        DrawRect(Tint*.16f+FLinearColor(0,0,0,.84),X+7,Y+4,64,53);
+        Rect(Tint*.16f+FLinearColor(0,0,0,.84),X+7,Y+4,64,53);
         Glyph(P->School*4+I,X+18,Y+8,43,Tint);
-        DrawRect(Rim,X+5,Y+56,68,1);
+        Rect(Rim,X+5,Y+56,68,1);
+        const float Skill=FMath::Clamp((P->Timers[I]-Now)/FMath::Max(.01f,S.Cooldown),0.f,1.f);
+        Rect(Hue[I],X+7,Y+54,64*Skill,3);
+        Rect(TextGold,X+7,Y+83,64*FMath::Clamp(P->LockUntil-Now,0.f,1.f),2);
         if(Left>0){
-            DrawRect(Back,X+12,Y+20,54,19);
+            Rect(Back,X+12,Y+20,54,19);
             Center(FString::Printf(TEXT("%.1fs"),Left),TextIvory,X+39,Y+21);
         }
-        DrawRect(Back,X+5,Y+3,15,17);
+        Rect(Back,X+5,Y+3,15,17);
         LabelText(FString::FromInt(I+1),TextGold,X+8,Y+2);
         if(S.Cost) LabelText(FString::FromInt(S.Cost),P->Energy<S.Cost?Coral:TextIvory,X+54,Y+38);
         Center(FString(UTF8_TO_TCHAR(S.Name)),TextIvory,X+39,Y+62);
@@ -948,12 +1215,33 @@ void ABellHUD::DrawHUD()
                                               : FString::Printf(TEXT("%s   %d"), Meter[P->School], P->Charge);
     Panel(W/2-58,H-140,116,25);
     Center(Status,TextGold,W/2,H-136);
-    if (!P->FocusUnit && FVector::Dist(P->GetActorLocation(), FVector(0, 0, 100)) < 700)
-    {
-        Panel(24,H-109,180,87);
-        LabelText(TEXT("Tab   Target       F   Ally"),TextIvory,32,H-99);
-        LabelText(TEXT("5   Blades       6   Grove"),TextGold,32,H-74);
-        LabelText(TEXT("7   Mist           8   Void"),TextGold,32,H-50);
+    Rect(Back,W-137,H-44,113,26);
+    Rect(Back,18,H-44,P->AutoRun?245:171,26);
+    LabelText(TEXT("F10   Settings"),TextIvory,W-125,H-39);
+    LabelText(P->AutoRun?TEXT("Auto-run    •    Middle click to stop"):TEXT("Tab   Target     F   Ally"),TextIvory,24,H-39);
+    if(P->ShowTimings){
+        LabelText(FString::Printf(TEXT("%.0f FPS"),1.f/FMath::Max(0.001f,GetWorld()->GetDeltaSeconds())),TextGold,24,26);
+    }
+    if(P->Settings){
+        const float X0=W*.5f-233,Y0=H*.5f-160;
+        Rect({0,0,0,.48f},0,0,W,H);
+        Panel(X0,Y0,466,320);
+        Center(TEXT("B E L L W A T E R     /     Settings"),TextGold,W/2,Y0+17);
+        const TCHAR* Names[]={TEXT("Interface scale"),TEXT("Mouse sensitivity"),TEXT("A / D movement"),TEXT("Show frame rate")};
+        const FString Values[]={FString::Printf(TEXT("%d%%"),100+10*P->UIStep),
+            FString::Printf(TEXT("%d / 10"),P->LookStep),
+            P->ClassicTurning?TEXT("Turn • RMB strafe"):TEXT("Strafe"),P->ShowTimings?TEXT("On"):TEXT("Off")};
+        for(int I=0;I<4;++I){
+            const float Y=Y0+54+I*32;
+            if(P->Setting==I) Rect({.09,.19,.23,.94},X0+14,Y-4,438,26);
+            LabelText(Names[I],TextIvory,X0+26,Y);
+            Center(Values[I],P->Setting==I?TextGold:TextIvory,X0+347,Y);
+        }
+        Center(TEXT("Up / Down   Select      Left / Right   Adjust      F10   Close"),TextGold,W/2,Y0+189);
+        Center(TEXT("Left drag   Look around      Right drag   Steer      Both   Run"),TextIvory,W/2,Y0+225);
+        Center(TEXT("5   Blades      6   Grove      7   Mist      8   Void      E   Interact"),TextIvory,W/2,Y0+251);
+        Center(TEXT("The world keeps moving while settings are open."),TextGold,W/2,Y0+282);
+        return;
     }
     const FVector Here=P->GetActorLocation();
     float X = Here.X;
@@ -1034,10 +1322,15 @@ void ABellHUD::DrawHUD()
     LabelText(FString::Printf(TEXT("%02d:%02d   %s"),Minute/60,Minute%60,Weather),TextIvory,W-148,31);
     LabelText(Goal,TextIvory,W-276,52);
     if(!P->Health) Clue=TEXT("The tide carries you home...");
+    if(!P->FocusUnit && Here.Size2D()<700 && !GS->Verdict)
+    {
+        Rect(Back,W/2-138,H-173,276,24);
+        Center(TEXT("5   Blades     6   Grove     7   Mist     8   Void"),TextIvory,W/2,H-169);
+    }
     if(!P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
         float TW,TH;
         GetTextSize(Clue,TW,TH,Face);
-        DrawRect(Back,(W-TW)/2-12,H-180,TW+24,TH+12);
-        Center(Clue,TextIvory,W/2,H-174);
+        Rect(Back,(W-TW)/2-12,H-208,TW+24,TH+12);
+        Center(Clue,TextIvory,W/2,H-202);
     }
 }

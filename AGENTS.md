@@ -19,3 +19,7 @@ The founder expects a complete playable shard. Continue implementing and testing
 * Inspect real captures at player height, in motion, at the start, in combat and at each destination. Fix clipping, repetitive props, visual noise, unreadable cooldowns, invisible collisions and conflicting styles. Measure frame time and server cost on named hardware before performance claims.
 * Use original work and licensed production assets. Check the actual free license tier, engine compatibility, dependencies and redistribution rights. Keep Epic and Fab source assets private unless explicitly redistributable. Never import marketplace code into core as a side effect of reviewing art.
 * Record research in docs with source links, the design question, what was actually reviewed, the experiment and in-game result. A video title is a lead. Do not claim to have watched it or copy a protected scene.
+
+## Review roles and reuse
+
+Read [the quality standard](docs/shard-quality.md) before implementing a world. Assign the relevant checks explicitly. Preserve Chibionos as sole code owner. Record each gate as passed, failed, or untested with evidence. A review assignment confers no merge rights. Inspect engine features, installed templates and licensed packs before creating new systems. Keep a measured client profile independent of the headless server. A source import is incomplete until the asset is visible in a real play session and the clean fallback has been checked.
