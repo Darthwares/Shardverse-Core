@@ -81,6 +81,134 @@ def export_face(take, skeleton):
     u.log(f'Nera face clip {clip.get_path_name()} length {clip.get_play_length():.3f}s')
     return clip
 
+
+def verify_rehearsal(sequence, wave, clip):
+    audio = [s for t in sequence.find_tracks_by_type(u.MovieSceneAudioTrack)
+             for s in t.get_sections()]
+    poses = [s for b in sequence.get_bindings()
+             for t in b.find_tracks_by_type(u.MovieSceneSkeletalAnimationTrack)
+             for s in t.get_sections()]
+    if len(audio) != 1 or audio[0].get_sound() != wave:
+        raise RuntimeError('Dialogue binding missing or changed')
+    if len(poses) != 1 or poses[0].params.animation != clip:
+        raise RuntimeError('Face binding missing or changed')
+    tail = audio[0].get_end_frame() - poses[0].get_end_frame()
+    if tail < 0 or tail > 2 or poses[0].get_completion_mode() != u.MovieSceneCompletionMode.KEEP_STATE:
+        raise RuntimeError('Expected a held final pose for up to two frames')
+    fps = sequence.get_display_rate()
+    rate = fps.numerator / fps.denominator
+    for section, length in ((audio[0], wave.get_editor_property('duration')),
+                            (poses[0], clip.get_play_length())):
+        if section.get_start_frame() != 0 or abs(section.get_end_frame() - length * rate) >= 1:
+            raise RuntimeError('Incorrect dialogue timing')
+    if sequence.get_playback_start() != 0 or sequence.get_playback_end() != audio[0].get_end_frame():
+        raise RuntimeError('Review range must cover the dialogue')
+    u.log(f'Nera timing verified: audio {audio[0].get_end_frame()}, face {poses[0].get_end_frame()} at {rate} fps')
+
+
+def rehearse(take, clip):
+    """Reference timing only. A Creator archetype lacks Nera's final rig and materials."""
+    import math
+    if not u.Paths.get_project_file_path().endswith('/CharacterStudio.uproject'):
+        raise RuntimeError('Use the private CharacterStudio project')
+    folder = '/Game/Performances/Nera'
+    if not isinstance(take, u.MetaHumanPerformance) or not take.get_path_name().startswith(folder + '/MH_'):
+        raise ValueError('Select a Nera performance')
+    wave = take.get_editor_property('audio')
+    if not isinstance(wave, u.SoundWave) or take.get_name() != 'MH_' + wave.get_name():
+        raise ValueError('Check the original dialogue recording')
+    if not isinstance(clip, u.AnimSequence) or clip != u.load_asset(folder + '/Clips/Face_' + take.get_name()):
+        raise ValueError('Select the matching exported facial clip')
+    mesh = u.load_asset('/MetaHumanCharacter/Face/SKM_Face')
+    if not mesh or mesh.get_editor_property('skeleton') != clip.get_editor_property('skeleton'):
+        raise ValueError('Use an archetype clip for timing review')
+    validate(take)
+    inspect_clip(clip)
+    duration = wave.get_editor_property('duration')
+    if not duration > 0 or not clip.get_play_length() > 0 or abs(duration - clip.get_play_length()) > 2/30:
+        raise ValueError('Use a full, untrimmed dialogue take')
+    end = math.ceil(duration * 30)
+    face_end = math.floor(clip.get_play_length() * 30 + 0.0001)
+    if face_end < 1 or not 0 <= end - face_end <= 2:
+        raise ValueError('Dialogue and clip boundaries do not match')
+    name = 'Review_' + take.get_name()
+    folder += '/Rehearsals'
+    if u.EditorAssetLibrary.does_asset_exist(folder + '/' + name):
+        raise RuntimeError('Preserve the existing rehearsal')
+    sequence = u.AssetToolsHelpers.get_asset_tools().create_asset(
+        name, folder, u.LevelSequence, u.LevelSequenceFactoryNew())
+    sequence.set_display_rate(u.FrameRate(30, 1))
+    sequence.set_playback_start(0)
+    sequence.set_playback_end(end)
+    audio = sequence.add_track(u.MovieSceneAudioTrack).add_section()
+    audio.set_sound(wave)
+    audio.set_range(0, end)
+    face = sequence.add_spawnable_from_instance(mesh)
+    if not face.is_valid():
+        raise RuntimeError('Cannot bind the reference face in Sequencer')
+    pose = face.add_track(u.MovieSceneSkeletalAnimationTrack).add_section()
+    params = pose.params
+    params.animation = clip
+    pose.params = params
+    pose.set_range(0, face_end)
+    pose.set_completion_mode(u.MovieSceneCompletionMode.KEEP_STATE)
+    verify_rehearsal(sequence, wave, clip)
+    if not u.EditorAssetLibrary.save_loaded_asset(sequence, False):
+        raise RuntimeError('Cannot save timing review')
+    return sequence
+
+
+def scene_settings(take):
+    settings = u.MetaHumanPerformanceExportLevelSequenceSettings()
+    settings.show_export_dialog = False
+    settings.package_path = '/Game/Performances/Nera/Scenes'
+    settings.asset_name = 'Nera_' + take.get_name()
+    settings.export_range = u.PerformanceExportRange.WHOLE_SEQUENCE
+    settings.export_audio_track = True
+    settings.export_control_rig_track = True
+    settings.export_transform_track = False
+    settings.enable_meta_human_head_movement = False
+    settings.export_video_track = False
+    settings.export_depth_track = False
+    settings.export_image_plane = False
+    settings.export_depth_mesh = False
+    settings.export_identity = False
+    settings.export_camera = False
+    settings.apply_lens_distortion = False
+    settings.keep_frame_range = True
+    return settings
+
+
+def direct(take, actor):
+    """Create an editable facial Control Rig take on the private assembled actor."""
+    if not u.Paths.get_project_file_path().endswith('/CharacterStudio.uproject'):
+        raise RuntimeError('Use the private CharacterStudio project')
+    if not isinstance(actor, u.Blueprint) or actor.get_path_name() != '/Game/MetaHumans/Nera/BP_Nera.BP_Nera':
+        raise ValueError('Select the reviewed BP_Nera assembly')
+    if not isinstance(take, u.MetaHumanPerformance) or not take.get_path_name().startswith('/Game/Performances/Nera/MH_'):
+        raise ValueError('Select a Nera dialogue performance')
+    validate(take)
+    wave = take.get_editor_property('audio')
+    if not isinstance(wave, u.SoundWave):
+        raise ValueError('No original audio')
+    settings = scene_settings(take)
+    if u.EditorAssetLibrary.does_asset_exist(settings.package_path + '/' + settings.asset_name):
+        raise RuntimeError('Preserve the existing directed scene')
+    settings.target_meta_human_class = actor
+    scene = u.MetaHumanPerformanceExportUtils.export_level_sequence(performance=take, export_settings=settings)
+    if not scene or scene.get_playback_end() <= scene.get_playback_start():
+        raise RuntimeError('Missing exported scene')
+    if not any(s.get_sound() == wave for track in scene.find_tracks_by_type(u.MovieSceneAudioTrack)
+               for s in track.get_sections()):
+        raise RuntimeError('Missing original dialogue')
+    if not any(t.get_sections() for b in scene.get_bindings()
+               for t in b.find_tracks_by_type(u.MovieSceneControlRigParameterTrack)):
+        raise RuntimeError('Missing Control Rig animation')
+    if not u.EditorAssetLibrary.save_loaded_asset(scene, False):
+        raise RuntimeError('Cannot save the directed scene')
+    return scene
+
+
 if __name__ == '__main__':
     selected = u.EditorUtilityLibrary.get_selected_assets()
     if len(selected) == 1 and isinstance(selected[0], u.AnimSequence):
@@ -90,6 +218,13 @@ if __name__ == '__main__':
     elif len(selected) == 2:
         take = next((a for a in selected if isinstance(a, u.MetaHumanPerformance)), None)
         face = next((a for a in selected if a.get_name() == 'Face_Archetype_Skeleton'), None)
-        export_face(take, face)
+        clip = next((a for a in selected if isinstance(a, u.AnimSequence)), None)
+        actor = next((a for a in selected if isinstance(a, u.Blueprint)), None)
+        if actor:
+            direct(take, actor)
+        elif clip:
+            rehearse(take, clip)
+        else:
+            export_face(take, face)
     else:
-        raise RuntimeError('Select one dialogue SoundWave or a performance and face skeleton')
+        raise RuntimeError('Select dialogue, a facial clip, or a performance with its skeleton, clip or BP_Nera')

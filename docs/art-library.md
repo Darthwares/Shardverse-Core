@@ -78,7 +78,7 @@ To reproduce this optional layer in a private checkout, install templates with t
 
 Install [MetaHuman Creator Core Data](https://dev.epicgames.com/documentation/metahuman/getting-started-with-metahuman-creator-in-unreal-engine) and enable Creator in a private authoring project. Choose [UE Optimized](https://dev.epicgames.com/documentation/metahuman/metahumans-in-unreal-engine), review card hair and LODs, and use a clothed character with a body compatible with the project animation graph. Verify actual retargeting and the hand and foot poses before adoption. A creator source package alone cannot be used as an in-game actor.
 
-The optional player adapter accepts one reviewed nonreplicated character at /Game/MetaHumans/Nera/BP_Nera. Keep assembly assets and dependencies private. See Source/Shardverse/PlayerAppearance.inl for the configuration entry and validation. The local hero drives body pose and the assembly keeps its face and outfit components. Other players retain template visuals. This path is unverified until an assembled asset passes locomotion, face, clothing, multiplayer and performance checks. No facial performance has been captured.
+The optional player adapter accepts one reviewed nonreplicated character at /Game/MetaHumans/Nera/BP_Nera. Keep assembly assets and dependencies private. See Source/Shardverse/PlayerAppearance.inl for the configuration entry and validation. The local hero drives body pose and the assembly keeps its face and outfit components. Other players retain template visuals. This path is unverified until an assembled asset passes locomotion, face, clothing, multiplayer and performance checks. The private scratch take tests dialogue timing only.
 
 [Start Character Studio](../Tools/CharacterStudio/Start.command) checks for Core Data before opening an isolated authoring project. The starter script preserves any existing Nera source. It creates an editable source only when the engine confirms the data is installed. The first run was blocked by the missing optional content, so source creation, assembly and facial animation still require validation. Keep authored content outside the shared repository.
 
@@ -90,7 +90,7 @@ Review the face in diffuse daylight and side light. Keep signs of weathering vis
 
 After reviewing the design, complete the rig and texture prerequisites in Creator. Save and close the asset. Run [AssembleNera.py](../Tools/CharacterStudio/AssembleNera.py) from the private editor's Python console. It requests UE Optimized at Medium with wardrobe validation. It stops if a previous assembly or shared Common folder exists. Keep local editions backed up. The script does not request a cloud rig, publish content or enable the assembled Blueprint in Bellwater.
 
-The local Unreal 5.9 Python commandlet accepted the skin, iris and assembly settings. Its optional-content check returned false. No character source, final clothing, generated rig, expression take or assembled Blueprint was verified. The player still uses the template until an approved assembly passes the checks above.
+The local Unreal 5.9 Python commandlet accepted the skin, iris and assembly settings. Its optional-content check returned false. The character source, final clothing, generated rig and assembled Blueprint remain unverified. The player still uses the template until an approved assembly passes the checks above.
 
 ### Roads and western landmarks
 
@@ -147,3 +147,11 @@ The optional StyleHex forest grass uses 65 triangles per clump. Its sample mater
 ### Kin Orchard and hillside shelter
 
 The orchard uses the existing public CommonTree meshes, a shared soil height calculation and the same lamp finish as the Ropewalk. The final glass is a cold insert with a second, emissive surface in the memorial group. Rebuild T_LanternRoad with RoadMask.cpp after changing the aisle or its junction. The culling and placement rules live in OrchardBeds.inl and Windbreaks.inl. The optional StyleHex bush has a public flowering shrub fallback. Both use the same layout seed. The windbreaks use independent draws so the change leaves the older woodland stream intact.
+
+### Rehearsing dialogue in Sequencer
+
+Open CharacterStudio in voice mode. Select the saved performance and its matching exported archetype clip together, then run NeraVoice.py. Open the resulting Review sequence in Performances/Nera/Rehearsals. The two tracks share frame zero. This reference mesh provides a timing check only. It lacks the assembled character’s face post-process, materials and wardrobe. Keep all recordings, performance assets and scenes private.
+
+For a full fitting, select the performance and the reviewed BP_Nera together instead. This invokes the engine’s MetaHuman Performance exporter with the original audio and an editable Control Rig. The scene goes under Performances/Nera/Scenes. The script leaves head movement to the body. Frame the actor in the actual scene, check lip seals at normal speed and then advance one frame at a time. Inspect eyelids, teeth, cheeks and the neck seam from both the conversation camera and the gameplay camera. Record the result before enabling the actor. An existing destination stops the export.
+
+The settings follow the installed MetaHuman Animator plugin’s Content/Python/export_performance.py. The separate [Creator Core Data installation](https://dev.epicgames.com/documentation/metahuman/getting-started-with-metahuman-creator-in-unreal-engine) is still required for authoring Nera.
