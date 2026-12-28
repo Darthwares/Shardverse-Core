@@ -31,7 +31,7 @@ UE_ROOT="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 
 The initial crossing stranded the automated walker. A fixed stone landing closed the gap. Tests using the old Bellwater1 saves also reached both witnesses. The public art set launched separately without marketplace content. A second local client joined the normal host. Visual review caught an incorrect direction at zero distance and an opaque flooded road.
 
-Next, give Brinefold a reason to visit after the memorial. Start with an inhabitant who can account for one of the missing names. Verify the trip from the market on foot with a companion and record collision faults on both return routes. A second physical machine, interrupted writes, death and return during an encounter, the performance of the full circuit, final character art and a packaged distribution still need validation. The public CI job runs the creator and portable native checks. The Unreal tests run locally.
+The Lantern Road adds three keepers and three shared beacons. Next, walk the two western legs with a companion, including the steep approach to the register and the return from High Watch. A second physical machine, interrupted writes, death and return during an encounter, the performance of the full circuit, final character art and a packaged distribution still need validation. The public CI job runs the creator and portable native checks. The Unreal tests run locally.
 
 ## Balanced profile measurements
 
@@ -50,3 +50,21 @@ The equipped build loaded 49,675 scenery instances, including 18,307 hierarchica
 See [review gates](shard-quality.md) for missing coverage. The moving camera, prolonged party combat, character LOD transitions and different GPUs remain outside these results.
 
 A separate checkout using only the public art and engine templates also built and ran the settings, attack and jump review. It reported zero optional house placements, two playing fallback montages, target health of 61 then 42, and airborne movement. To repeat, replace `-BellSurvey` with `-BellReview` in the capture command. The sequence uses scripted ability calls and a staged approach to an echo. It verifies animation playback and the settings layout, leaving physical mouse feel and the moving melee transition for manual review.
+
+## Lantern Road regression
+
+* After a terrain reimport, run Tools/TerrainCollision.py in the full editor. Check the section collision flag, full fallback triangle count and complex collision. The game waits for cold terrain compilation in editor builds before registering the components.
+* Run `Tests/Journey.command walk` for the market to Brinefold round trip. This uses movement input and the normal interaction RPC on a disposable server. The early build lost collision north of the market. After the rebuild, all 581 vertical route probes found a surface and the walker activated the beacon and returned within a metre of the market origin. This took 9 minutes 27 seconds with no below-shore recovery. Probes alone do not prove a path is walkable.
+* Run `Tests/Journey.command lights` for the flood verdict. A development server with an isolated test save places the first visitor by each keeper. The client lights the gauge. A second client joins from the market and checks all three visibility flags. All stages passed, including the final restart with three signals. These staging positions do not exercise the journeys between settlements.
+* Substitute `-BellRoadSurvey` for `-BellSurvey` in the capture command above for three player-height views. The standalone road survey skips loading and writing world history. It stages the dry verdict, attempts an out-of-range interaction, then uses E at each stop.
+
+### Review results on the development Mac
+
+| Area | Result | Evidence |
+|---|---|---|
+| Shared world history | Passed locally | Both verdicts, memorial, late clients and restart passed on loopback. The separate flood save restored all three lanterns. |
+| Region traversal | Partial | The northern return route passed. The western legs have staged visits only. |
+| Art review | Partial | Surveyed all three keepers with and without the local packs. Both sets have 21 collision footprints. The private build uses 19 local facades. The public build falls back to the shared models. The rampart now has a stone interior and keepers face the road. Widow’s Fold still loses detail against the bright horizon. |
+| Character | Blocked | The Unreal Python settings check passed. Creator Core Data is missing, so all gameplay tests used the template character. |
+| Remote play | Untested | Both network clients ran on one Mac. |
+| High Watch frame budget | Passed locally | M4 Pro, 24 GB, Balanced at 1440×900 with local packs, fixed camera and template character. After 550 warmup frames, 1,700 samples averaged 45.0 fps at the cap. Frame time p95 was 22.41 ms and GPU time p95 was 18.50 ms. This excludes travel and combat. |

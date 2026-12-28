@@ -39,10 +39,16 @@ inline bool ReadName(int verdict,int stage,float distance)
 {
     return (verdict==1 || verdict==2) && (stage==0 || stage==1) && distance>=0 && distance<=320;
 }
-inline bool ValidHistory(int shards,int verdict,int stage)
+inline bool ValidHistory(int shards,int verdict,int stage,int signals=0)
 {
     return shards>=0 && shards<=3 && verdict>=0 && verdict<=2 && stage>=0 && stage<=2 &&
-        (!verdict || shards==3) && (!stage || verdict);
+        (!verdict || shards==3) && (!stage || verdict) &&
+        signals>=0 && signals<=3 && (!signals || stage==2);
+}
+inline bool LightSignal(int verdict,int stage,int signals,float distance)
+{
+    return (verdict==1 || verdict==2) && stage==2 && signals>=0 && signals<3 &&
+        distance>=0.f && distance<=320.f;
 }
 struct Clock
 {

@@ -1,6 +1,9 @@
 #include "Bell.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Region.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 #include "Misc/App.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -47,6 +50,7 @@
 #include "Modules/ModuleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "PlayerAppearance.inl"
+#include "WalkReview.inl"
 
 namespace
 {
@@ -89,6 +93,7 @@ UMaterialInterface* Finish(const TCHAR* Name)
     return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Bellwater/Surfaces/M_"))+Name));
 }
 #include "Coast.inl"
+#include "LanternRoad.inl"
 void Village(UWorld *W)
 {
     FActorSpawnParameters Params;
@@ -110,7 +115,14 @@ void Village(UWorld *W)
         Terrain->SetNetAddressable();
         Terrain->SetupAttachment(Base);
         Terrain->SetMobility(EComponentMobility::Static);
-        Terrain->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path));
+        auto* Surface=LoadObject<UStaticMesh>(nullptr,*Path);
+#if WITH_EDITOR
+        // Registration must see the final body setup even on a cold headless host.
+        if(Surface && Surface->IsCompiling())
+            FStaticMeshCompilingManager::Get().FinishCompilation({Surface});
+#endif
+        Terrain->SetStaticMesh(Surface);
+        Terrain->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         Terrain->SetCollisionProfileName(TEXT("BlockAll"));
         Terrain->RegisterComponent();
     }
@@ -128,6 +140,14 @@ void Village(UWorld *W)
     }
     // A fixed landing spans the slope to the first disappearing stone.
     Box({2000, 0, 1}, {7100, 620, 2}, {.62, .48, .31}, true);
+    // The old salt road leaves town across the cut where the two terrain
+    // meshes meet. A continuous stone apron gives the road real collision.
+    auto Apron=[&](FVector P,FVector S){
+        auto* Slab=Shape(Land,TEXT("Cube"),P,S,Foam,true);
+        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(TEXT("Block")));
+    };
+    Apron({-2480,0,-51},{1870,515,106});
+    Apron({-3150,1770,-54},{515,3050,110});
     Box({5760,0,-67},{485,410,134},Foam);
     for (int I : {-1, 1})
     {
@@ -159,7 +179,7 @@ void ATideState::UpdateSky()
     if(!Sun->GetActorRotation().Equals(Angle,.32)) Sun->SetActorRotation(Angle);
     Sun->GetLightComponent()->SetLightColor(Tint);
     Sun->GetLightComponent()->SetIntensity((.42f+Day*5.9f)*(1-.76f*Cloud));
-    Sky->GetLightComponent()->SetIntensity(.42f+Day*.93f);
+    Sky->GetLightComponent()->SetIntensity(.64f+Day*3.1f);
     Sky->GetLightComponent()->SetLightColor(FMath::Lerp(Blue,FLinearColor::White,Day));
     const FLinearColor Haze=FMath::Lerp(FLinearColor(.019,.036,.091),FLinearColor(.45,.66,.78),Day)*(.95-.42*Cloud);
     Fog->GetComponent()->SetFogDensity(.011+.034*Cloud+.063*C.Mist);
@@ -260,6 +280,7 @@ ABellMode::ABellMode()
 void ABellMode::InitGame(const FString &Map, const FString &Options, FString &Error)
 {
     Super::InitGame(Map, Options, Error);
+
     for (int I = 0; I < 8; ++I)
         GetWorld()->SpawnActor<APlayerStart>(FVector(-180 * (I / 4), (I % 4) * 132 - 231 + 66 * (I / 4), 110), FRotator::ZeroRotator);
 }
@@ -282,22 +303,36 @@ void ABellMode::BeginPlay()
         }
     }
 }
+static bool TransientReview(const ATideState* State)
+{
+    return State->GetNetMode()==NM_Standalone &&
+        (FParse::Param(FCommandLine::Get(),TEXT("BellBudget")) ||
+         FParse::Param(FCommandLine::Get(),TEXT("BellRoadSurvey")));
+}
 void ATideState::BeginPlay()
 {
     Super::BeginPlay();
     if (HasAuthority())
     {
         FString Saved;
-        if (!(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget"))) && FFileHelper::LoadFileToString(Saved,*SavePath()))
+        if (!TransientReview(this) && IFileManager::Get().FileExists(*SavePath()))
         {
+            if(!FFileHelper::LoadFileToString(Saved,*SavePath())) Saved.Reset();
             TArray<FString> Parts;
             int N=Saved.ParseIntoArrayWS(Parts);
             const bool Legacy=N==3 && Parts[0]==TEXT("Bellwater1");
-            auto Digit=[&](int I){return Parts[I].Len()==1 && Parts[I].IsNumeric()?FCString::Atoi(*Parts[I]):-1;};
-            if((Legacy || (N==4 && Parts[0]==TEXT("Bellwater2"))) &&
-               Tide::ValidHistory(Digit(1),Digit(2),Legacy?0:Digit(3))){
+            const bool Second=N==4 && Parts[0]==TEXT("Bellwater2");
+            const bool Third=N==5 && Parts[0]==TEXT("Bellwater3");
+            auto Digit=[&](int I){
+                if(!Parts.IsValidIndex(I) || Parts[I].Len()!=1) return -1;
+                const TCHAR C=Parts[I][0];
+                return C>='0' && C<='9' ? int(C-'0') : -1;
+            };
+            if((Legacy || Second || Third) &&
+               Tide::ValidHistory(Digit(1),Digit(2),Legacy?0:Digit(3),Third?Digit(4):0)){
                 Shards=Digit(1); Verdict=Digit(2); Names=Legacy?0:Digit(3);
-                UE_LOG(LogTemp,Display,TEXT("Bellwater restored %d %d %d"),Shards,Verdict,Names);
+                Signals=Third?Digit(4):0;
+                UE_LOG(LogTemp,Display,TEXT("Bellwater restored %d %d %d signals %d"),Shards,Verdict,Names,Signals);
             }
             else { bInvalidHistory=bSaveFailure=true; UE_LOG(LogTemp,Error,TEXT("Invalid Bellwater save. Preserving file.")); }
         }
@@ -312,6 +347,19 @@ void ATideState::BeginPlay()
 #endif
     }
     Village(GetWorld());
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){
+        for(int Y=0;Y<=1160;Y+=2){
+            const double X=Y<40?-31.5:Y<56?-31.5+(Y-40)*(31.5+Coast::Strand(56))/16:Coast::Strand(Y);
+            const FVector Desired(100*X,100*Y,100*Coast::Height(X,Y));
+            FHitResult Hit;
+            const bool Found=GetWorld()->LineTraceSingleByChannel(Hit,Desired+FVector(0,0,800),
+                Desired-FVector(0,0,800),ECC_Visibility);
+            if(!Found || FMath::Abs(Desired.Z-Hit.ImpactPoint.Z)>90 || Y%100==0)
+                UE_LOG(LogTemp,Display,TEXT("Walk grade y=%d ideal=%.0f ground=%.0f found=%d"),Y,Desired.Z,Hit.ImpactPoint.Z,Found);
+        }
+    }
+#endif
     if(GetNetMode()!=NM_DedicatedServer){
         auto* W=GetWorld();
         Sun=W->SpawnActor<ADirectionalLight>();
@@ -393,6 +441,14 @@ void ATideState::BeginPlay()
     auto* Header=Shape(Ruins,TEXT("Cube"),{9500,0,645},{125,780,100},Foam,true);
     if(GetNetMode()!=NM_DedicatedServer) Header->SetMaterial(0,Finish(TEXT("Timber")));
     Memorial=Group(TEXT("BellwaterMemorial"));
+    for(int I=0;I<3;++I){
+        Stations[I]=StationPoint(GetWorld(),I);
+        if(GetNetMode()!=NM_DedicatedServer){
+            auto* Fire=Group(*FString::Printf(TEXT("RoadFire%d"),I));
+            SignalFires.Add(Fire);
+            BuildStation(Ruins,Fire,Stations[I],I);
+        }
+    }
     if(GetNetMode()!=NM_DedicatedServer){
         // The owner of the well and the last ferryman occupy opposite shores.
         for(int I=0;I<2;I++){
@@ -429,12 +485,13 @@ FString ATideState::SavePath() const
     return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("SaveGames"),
         FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) ? TEXT("BellwaterTest.sav") : TEXT("Bellwater.sav"));
 }
-void ATideState::Persist()
+bool ATideState::Persist()
 {
-    if(!HasAuthority() || bInvalidHistory || (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget")))) return;
+    if(!HasAuthority() || bInvalidHistory) return false;
+    if(TransientReview(this)) return true;
     const FString Path=SavePath(), Temp=Path+TEXT(".next");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
-    if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("Bellwater2 %d %d %d"),Shards,Verdict,Names),*Temp)
+    if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("Bellwater3 %d %d %d %d"),Shards,Verdict,Names,Signals),*Temp)
         || !IFileManager::Get().Move(*Path,*Temp,true))
     {
         bSaveFailure=true;
@@ -442,8 +499,9 @@ void ATideState::Persist()
     }
     else {
         bSaveFailure=false;
-        UE_LOG(LogTemp,Display,TEXT("Bellwater saved %d %d %d"),Shards,Verdict,Names);
+        UE_LOG(LogTemp,Display,TEXT("Bellwater saved %d %d %d signals %d"),Shards,Verdict,Names,Signals);
     }
+    return !bSaveFailure;
 }
 void ATideState::OnTide()
 {
@@ -453,6 +511,8 @@ void ATideState::OnTide()
     Causeway->SetActorEnableCollision(Verdict != 1);
     Flood->SetActorHiddenInGame(Verdict != 2);
     if(Memorial) Memorial->SetActorHiddenInGame(Names!=2);
+    for(int I=0;I<SignalFires.Num();++I)
+        SignalFires[I]->SetActorHiddenInGame(I>=Signals);
 }
 void ATideState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
 {
@@ -461,6 +521,7 @@ void ATideState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifeti
     DOREPLIFETIME(ATideState, Verdict);
     DOREPLIFETIME(ATideState, Shards);
     DOREPLIFETIME(ATideState, Names);
+    DOREPLIFETIME(ATideState, Signals);
     DOREPLIFETIME(ATideState, bSaveFailure);
 }
 ATidekeeper::ATidekeeper()
@@ -496,6 +557,14 @@ ATidekeeper::ATidekeeper()
 void ATidekeeper::BeginPlay()
 {
     Super::BeginPlay();
+#if !UE_BUILD_SHIPPING
+    int32 Index=-1;
+    if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+       FParse::Value(FCommandLine::Get(),TEXT("BellStation="),Index) && Index>=0 && Index<3){
+        if(auto* S=GetWorld()->GetGameState<ATideState>(); S && S->Signals==Index)
+            SetActorLocation(S->Stations[Index]+FVector(-185,0,70),false,nullptr,ETeleportType::TeleportPhysics);
+    }
+#endif
     Home = GetActorLocation();
     if(!bWisp && Controller && IsLocallyControlled()) Controller->SetControlRotation(FRotator(-12,0,0));
     if (bWisp)
@@ -589,6 +658,59 @@ void ATidekeeper::Controls()
     if (!PC)
         return;
 #if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld"))){
+        int32 Expected;
+        if(FParse::Value(FCommandLine::Get(),TEXT("BellObserve="),Expected)){
+            auto* S=GetWorld()->GetGameState<ATideState>();
+            if(!S || S->Names!=2 || SurveyStep<0) return;
+            if(S->Signals==Expected-1 && FParse::Param(FCommandLine::Get(),TEXT("BellIgnite")) &&
+               Expected>=1 && Expected<=3 && GetWorld()->GetTimeSeconds()>NextTest){
+                UE_LOG(LogTemp,Display,TEXT("Keeper at %s to %s"),*GetActorLocation().ToString(),*S->Stations[Expected-1].ToString());
+                NextTest=GetWorld()->GetTimeSeconds()+2.f;
+                Invoke(6,nullptr);
+                ++SurveyStep;
+            }
+            if(S->Signals==Expected && S->SignalFires.Num()==3){
+                for(int I=0;I<3;++I)
+                    if(S->SignalFires[I]->IsHidden()!=(I>=Expected)) return;
+                UE_LOG(LogTemp,Display,TEXT("Observed %d signal lights"),Expected);
+                SurveyStep=-1;
+            }
+            return;
+        }
+    }
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellRoadSurvey"))){
+        auto* S=GetWorld()->GetGameState<ATideState>();
+        const double Now=GetWorld()->GetTimeSeconds();
+        if(!S || Now<NextTest) return;
+        if(SurveyStep>=9){ PC->ConsoleCommand(TEXT("quit")); return; }
+        const int I=SurveyStep/3;
+        if(SurveyStep==0){
+            S->Shards=3; S->Verdict=1; S->Names=2; S->OnTide();
+            Invoke(6,nullptr);
+            ensure(S->Signals==0);
+        }
+        if(SurveyStep%3==0){
+            const double Hours[]={10,15,17.5};
+            S->ClockOrigin=FMath::Fmod(Hours[I]+16.,24.)*120.-Now;
+            S->UpdateSky();
+            SetActorLocation(S->Stations[I]+FVector(-213,0,60),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-10,0,0));
+            NextTest=Now+(I==0?18.:5.);
+        }else if(SurveyStep%3==1){
+            Invoke(6,nullptr);
+            UE_LOG(LogTemp,Display,TEXT("Road survey lights %d at %s"),S->Signals,*GetActorLocation().ToString());
+            const double Yaws[]={24,146,-58};
+            PC->SetControlRotation(FRotator(-6,Yaws[I],0));
+            NextTest=Now+3.;
+        }else{
+            FScreenshotRequest::RequestScreenshot(true);
+            NextTest=Now+2.;
+        }
+        ++SurveyStep;
+        return;
+    }
+    if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){ WalkReview(this,PC); return; }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget"))){
         if(!bCameraReady){
             const bool Ridge=FParse::Param(FCommandLine::Get(),TEXT("BellRidge"));
@@ -838,6 +960,20 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
         return;
     }
     if(Slot==6){
+        if(GS->bInvalidHistory) return;
+        if(GS->Names==2){
+            const int I=GS->Signals;
+            if(I<0 || I>=3 || !Tide::LightSignal(GS->Verdict,GS->Names,I,
+                FVector::Dist(GetActorLocation(),GS->Stations[I]))) return;
+            FCollisionQueryParams Sight;
+            Sight.AddIgnoredActor(this);
+            if(GetWorld()->LineTraceTestByChannel(GetActorLocation(),GS->Stations[I],ECC_Visibility,Sight)) return;
+            ++GS->Signals;
+            if(!GS->Persist()){ --GS->Signals; return; }
+            GS->OnTide();
+            GS->ForceNetUpdate();
+            return;
+        }
         if(Tide::ReadName(GS->Verdict,GS->Names,FVector::Dist(GetActorLocation(),GS->Witness()))){
             ++GS->Names;
             GS->OnTide();
@@ -948,6 +1084,7 @@ void ATidekeeper::Simulate(float Delta)
         if (GetActorLocation().Z < -280)
         {
             GetCharacterMovement()->StopMovementImmediately();
+            UE_LOG(LogTemp,Display,TEXT("Bellwater recovered player below shore at %s"),*GetActorLocation().ToString());
             SetActorLocation(Home);
         }
         if (Now >= Regen)
@@ -1284,7 +1421,7 @@ void ABellHUD::DrawHUD()
         if(GS->Names<2 && Distance>320)
             Goal+=FString::Printf(TEXT("   %.0f m"),Distance/100);
     }
-    if(X< -1800 || FMath::Abs(Here.Y)>2800){
+    if(GS->Names<2 && (X< -1800 || FMath::Abs(Here.Y)>2800)){
         const FVector2D Landmarks[]={{-1160,Coast::Ridge(-1160)},{Coast::Strand(1160),1160},{-1160,Coast::Fork(-1160)}};
         const TCHAR* Signs[]={TEXT("High Watch"),TEXT("Brinefold"),TEXT("Widow's Fold")};
         const TCHAR* Carvings[]={
@@ -1308,6 +1445,16 @@ void ABellHUD::DrawHUD()
         Place=X< -65000?TEXT("THE HIGH ROAD"):Here.Y>65000?TEXT("BRINEFOLD"):TEXT("WINDWARD");
         Clue=Delta.Size()<43?Carvings[Nearest]:X< -65000?TEXT("Even here, far above the tide, the lintels carry a line of salt."):
             TEXT("The old road forks. The high trail and the salt road meet again at the watchtower.");
+    }
+    if(GS->Names==2){
+        const auto Road=SignalStory(GS,Here,P->GetActorRotation().Yaw);
+        Goal=Road.Goal;
+        Clue=Road.Clue;
+        if(!Road.Place.IsEmpty()) Place=Road.Place;
+        if(!P->FocusUnit && !Road.Guide.IsEmpty()){
+            Panel(W/2-128,26,256,30);
+            Center(Road.Guide,TextGold,W/2,33);
+        }
     }
     if(P->FocusUnit && P->FocusUnit->bWisp){
         const float Range=P->GetDistanceTo(P->FocusUnit.Get());

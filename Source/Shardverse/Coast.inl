@@ -1,6 +1,9 @@
+#include "SettlementArt.inl"
+
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
 {
+    BuildOutposts(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);
     auto Rand=[&](float A,float B){return R.FRandRange(A,B);};
@@ -87,10 +90,6 @@ void DressCoast(AActor* Land)
     auto* Barrel=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Barrel"));
     auto* Jar=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Jar_02"));
     auto* Shrine=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_Shrine"));
-    auto* Watch=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_House_Tower"));
-    auto* Barn=Scatter(TEXT("/Game/StylizedProvencal/Meshes/SM_House_Barn"));
-    if(!Watch) Watch=Scatter(TEXT("/Game/Bellwater/Market/bell_tower/StaticMeshes/bell_tower"));
-    if(!Barn) Barn=Scatter(TEXT("/Game/Bellwater/Market/house_1/StaticMeshes/house_1"));
     if(!Shrine) Shrine=Scatter(TEXT("/Game/Bellwater/Market/well/StaticMeshes/well"));
     for(double Side:{-1.,1.}){
         for(int I=0;I<5;I++){
@@ -181,9 +180,8 @@ void DressCoast(AActor* Land)
             Plant(Barrel,{9090.+I*87,Side*Rand(485,578),1},Rand(.58,.83));
     }
     // Clear the settlement footprints before placing upland trees and rocks.
-    const FVector Sites[]={{-1160,Coast::Ridge(-1160),0},{Coast::Strand(1160),1160,0},{-1160,Coast::Fork(-1160),0}};
     auto InVillage=[&](double X,double Y){
-        for(const FVector& Site:Sites)
+        for(const FVector& Site:Outposts)
             if(FMath::Square(X-Site.X)+FMath::Square(Y-Site.Y)<42.*42.) return true;
         return false;
     };
@@ -212,8 +210,6 @@ void DressCoast(AActor* Land)
     if(Cliff) Cliff->SetCullDistances(49000,68000);
     if(Stone) Stone->SetCullDistances(12000,16500);
     if(Shrine) Shrine->SetCullDistances(16000,24000);
-    if(Barn) Barn->SetCullDistances(38000,49000);
-    if(Watch) Watch->SetCullDistances(65000,84000);
     // Road surfaces follow the same four curves as the terrain. Local tangent aligns each course.
     auto* Path=Scatter(TEXT("/Engine/BasicShapes/Cube"),true);
     Path->SetMaterial(0,Finish(TEXT("Block")));
@@ -230,7 +226,7 @@ void DressCoast(AActor* Land)
                 const FVector Side=FVector::CrossProduct((B-A).GetSafeNormal(),FVector::UpVector).GetSafeNormal();
                 auto Verge=[&](UInstancedStaticMeshComponent* Set,double Offset,double Scale,double Sink){
                     auto P=A+Side*Offset;
-                    if(Coast::Trail(P.X,P.Y)<2.3 || (Offset*Offset>64. && InVillage(P.X,P.Y))) return;
+                    if(Coast::Trail(P.X,P.Y)<2.3 || InVillage(P.X,P.Y)) return;
                     P.Z=Coast::Height(P.X,P.Y);
                     Plant(Set,P*100-FVector(0,0,Sink),Scale);
                 };
@@ -255,15 +251,115 @@ void DressCoast(AActor* Land)
     Route([](double T){return FVector(Coast::Strand(T),T,0);},7,1520);
     Route([](double T){return FVector(-T,Coast::Fork(-T),0);},0,1160);
     Route([](double T){return FVector(-1160,T,0);},Coast::Ridge(-1160),Coast::Fork(-1160));
-    for(const FVector& P:Sites){
-        auto House=[&](auto* Set,double X,double Y,double Scale){
-            X+=P.X; Y+=P.Y;
-            Plant(Set,{X*100,Y*100,Coast::Height(X,Y)*100-40},Scale);
-        };
-        House(Watch,21,18,1.9);
-        House(Barn,-21,26,1.25);
-        House(Shrine,10,-10,1);
+    // The three town centres are reserved for keepers and signals. All detail
+    // coordinates below are in metres relative to a town, including offsets.
+    auto Ground=[](int Site,double X,double Y,double Lift=0.){
+        const FVector P=Outposts[Site]+FVector(X,Y,0);
+        return FVector(P.X,P.Y,SettlementGround(P.X,P.Y)+Lift)*100.;
+    };
+    auto Lantern=[&](int Site,double X,double Y,double H){
+        const FVector Base=Ground(Site,X,Y,-.14);
+        Put(1,Base+FVector(0,0,H*.5),{15,15,H},Oak);
+        for(double D:{0.,42.}) Put(1,Base+FVector(0,0,H+D),{39,39,7},Brass);
+        Put(1,Base+FVector(0,0,H+21),{29,29,39},Glass);
+        Put(3,Base+FVector(0,0,H+56),{61,61,25},Slate);
+    };
+    auto Cask=[&](int Site,double X,double Y){
+        FVector P=Ground(Site,X,Y,-.04);
+        if(Barrel) Plant(Barrel,P,.94);
+        else{
+            Put(1,P+FVector(0,0,49),{72,72,98},Wood);
+            for(double Z:{13.,82.}) Put(1,P+FVector(0,0,Z),{76,76,7},Slate);
+        }
+    };
+    auto Garden=[&](int Site,double X,double Y,int Count){
+        for(int K=0;K<Count;K++){
+            const double A=X+Rand(-1,1), B=Y+Rand(-1,1);
+            Plant(K%4==0 ? Fern : K%3==0 ? Iris : Poppy,Ground(Site,A,B,-.035),Rand(.29,.65));
+        }
+    };
+    // High Watch. Raised tide marks and broken standards face the road.
+    for(double X:{-13.,9.}){
+        Lantern(0,X,-9.4,262);
+        FVector Mast=Ground(0,X,-10.,-.25);
+        Put(1,Mast+FVector(0,0,328),{18,18,656},Oak);
+        for(double H:{180.,298.,437.,637.}) Put(1,Mast+FVector(0,0,H),{23,23,12},Brass);
+        Beam(Mast+FVector(-82,0,621),Mast+FVector(82,0,621),9,Wood);
+        for(double Side:{-1.,1.}){
+            const double H=Side<0?183.:236.;
+            Put(0,Mast+FVector(Side*39,10,620-H*.5),{68,5,H},Sea);
+            Put(0,Mast+FVector(Side*39,14,620-H+20),{68,4,9},Brass);
+        }
     }
+    for(int K=0;K<5;K++){
+        double X=-9.+K*2.4;
+        Plant(Moss?Moss:Stone,Ground(0,X,-12.6,-.25),Moss?1.2:8.);
+        Plant(Bush,Ground(0,X,-11.4,-.09),.8);
+    }
+    for(double X:{-16.,-14.9,-13.8}) Cask(0,X,10);
+    for(double X:{-21.,12.,16.}) Garden(0,X,-12,18);
+    for(double X:{-21.,11.}) Plant(Pine,Ground(0,X,21,-.36),1.55);
+    Lantern(0,-11,12,221);
+    Lantern(0,11,10,218);
+
+    // Brinefold. Fourteen rings glint between the floats on a drying net.
+    const FVector RackA=Ground(1,9,3,-.18),RackB=Ground(1,9,10,-.18);
+    auto NetPoint=[&](double U,double V){
+        return FMath::Lerp(RackA,RackB,U)+FVector(0,0,315.-158.*V-45.*FMath::Sin(PI*U));
+    };
+    for(const FVector& Foot:{RackA,RackB}){
+        Put(1,Foot+FVector(0,0,178),{18,18,356},Oak);
+        for(double Z:{80.,302.,335.}) Put(1,Foot+FVector(0,0,Z),{22,22,9},Brass);
+    }
+    for(int K=0;K<14;K++){
+        const double U=K/14., V=(K+1)/14.;
+        for(int Row=0;Row<=4;Row++){
+            const double T=Row*.25;
+            Beam(NetPoint(U,T),NetPoint(V,T),Row==0?6.:2.,Wood);
+            if(Row<4){
+                Beam(NetPoint(U,T),NetPoint(V,T+.25),2.2,Sea);
+                Beam(NetPoint(U,T+.25),NetPoint(V,T),2.2,Sea);
+            }
+        }
+        const FVector Ring=NetPoint((U+V)*.5,.66)+FVector(-5,0,0);
+        auto Edge=[&](int I){return Ring+FVector(0,12*FMath::Cos(I*PI/4.),12*FMath::Sin(I*PI/4.));};
+        for(int J=0;J<8;J++) Beam(Edge(J),Edge(J+1),4.,Brass);
+        Put(2,NetPoint(U,0),{13,22,13},K%2?Glass:Clay);
+    }
+    for(double X:{10.8,11.9,13.}) Cask(1,X,9.2);
+    for(double Y:{-1.,.2,1.4}) Cask(1,-11,Y);
+    for(double Y:{12.,13.,14.}){
+        Plant(Jar,Ground(1,8,Y,-.04),1.2);
+        Plant(Bush,Ground(1,9,Y,-.09),.8);
+    }
+    Lantern(1,8.6,2.5,248);
+    Lantern(1,3,15,210);
+    Lantern(1,-9,-3,230);
+    for(double X:{-14.,-9.}) Garden(1,X,-11,20);
+    Garden(1,12,12,32);
+    Plant(OakTree,Ground(1,16,15,-.4),1.25);
+
+    // Widow's Fold. Two rows of salt headstones, with one votive burning
+    // between the beds. Each base follows the steep hillside independently.
+    for(double Y:{4.,6.}){
+        for(int K=0;K<7;K++){
+            const double X=-14.+K;
+            const FVector P=Ground(2,X,Y,-.24);
+            Put(0,P+FVector(0,0,69),{62,38,138},Limestone);
+            Put(0,P+FVector(0,0,136),{69,44,12},Slate);
+            Put(0,P+FVector(0,-21,106),{23,5,23},Brass,{0,0,45});
+            Plant(Iris,Ground(2,X,Y-.40,-.03),.48);
+            Plant(Poppy,Ground(2,X+.26,Y-.34,-.03),.38);
+        }
+    }
+    Lantern(2,-11,5,198);
+    Lantern(2,-8,10,213);
+    Lantern(2,10,-7,215);
+    for(double X:{-17.,-13.,-5.}){
+        Plant(Cypress?Cypress:Pine,Ground(2,X,13,-.35),1.16);
+        Garden(2,X,14,26);
+    }
+    for(double X:{12.,15.,18.}) Garden(2,X,-12,25);
     for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
     int32 Total=0, Clustered=0;
     for(auto& Batch:Batches){
@@ -275,9 +371,8 @@ void DressCoast(AActor* Land)
         if(Set->IsA<UHierarchicalInstancedStaticMeshComponent>()) Clustered+=Batch.Value.Num();
         UE_LOG(LogTemp,Verbose,TEXT("Bellwater scenery %s %d"),*Set->GetStaticMesh()->GetPathName(),Batch.Value.Num());
     }
-    UE_LOG(LogTemp,Display,TEXT("Bellwater scenery: %d instances, %d hierarchical, forest variants %d, Provencal tower %d"),
-        Total,Clustered,int32(Birch!=nullptr)+int32(BirchAlt!=nullptr)+int32(Broadleaf!=nullptr)+int32(BroadleafAlt!=nullptr),
-        Watch && Watch->GetStaticMesh()->GetName()==TEXT("SM_House_Tower") ? 1 : 0);
+    UE_LOG(LogTemp,Display,TEXT("Bellwater scenery: %d instances, %d hierarchical, forest variants %d"),
+        Total,Clustered,int32(Birch!=nullptr)+int32(BirchAlt!=nullptr)+int32(Broadleaf!=nullptr)+int32(BroadleafAlt!=nullptr));
     for(auto& Pair:Groups)Pair.Value->RegisterComponent();
 }
 

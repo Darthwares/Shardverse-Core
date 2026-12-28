@@ -6,6 +6,13 @@ int main()
 {
     assert(!ValidHistory(2,1,0) && !ValidHistory(3,0,1) && !ValidHistory(3,2,3));
     for(int choice:{1,2}){
+        for(int n=0;n<=3;n++){
+            assert(ValidHistory(3,choice,2,n));
+            assert(LightSignal(choice,2,n,320)==(n<3));
+            assert(!LightSignal(choice,2,n,321) && !LightSignal(choice,1,n,0));
+        }
+        assert(!ValidHistory(3,choice,1,1) && !ValidHistory(3,choice,2,4));
+        assert(!LightSignal(choice,2,-1,0) && !LightSignal(choice,2,1,-1));
         assert(ValidHistory(3,choice,2) && ReadName(choice,0,320));
         assert(!ReadName(choice,1,321) && !ReadName(choice,2,0));
     }

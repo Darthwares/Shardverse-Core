@@ -33,15 +33,21 @@ Quiet three salt echoes as a group. Beneath the bell, R rings it and removes the
 
 After the choice, find Ista by the well if the market stayed dry. If you flooded Bellwater, cross the stones to Oran on the First Quay. Press E beside your witness. Bring the name back to the bell and press E beneath it. The whole party shares this history, including friends who arrive later.
 
+## The Lantern Road
+
+After the memorial, follow the stone lane west past the last house. Turn north at the apron and follow the winding salt road to Brinefold. Look for fourteen wedding rings sewn into Vey’s net. Stand within 3.2 metres of Vey with a clear line of sight and press E. A light appears in the gauge and on the market bell tower.
+
+Double back to the west fork. Follow the register road to Tomas at Widow’s Fold and light the second beacon. Take the high road south to Sen at High Watch. Look for the salt line above the valley. Press E beside Sen to hear what the village traded. The same three beacons answer either verdict, with a different closing line for each shore. The guide shows the next turn and straight-line distance to the current keeper.
+
 ## Beyond the market
 
 Turn away from the bell to take the western ascent to High Watch. The northern road leads to Brinefold. Two connecting roads meet at Widow's Fold. Away from the market the guide points to the nearest landmark when you have no target. Get close to read the local story. A full day takes 48 real minutes. The host sets a shared clock for sunlight, lamps, mist and squalls.
 
-The terrain spans 4,192 metres per side including the sea. The Reach and Headland are custom static meshes with collision. The market and causeway have the most detail. The uplands still have stretches of open terrain and the three outlying sites have short discoveries. They need their own encounters and residents. The terrain gradient tests sample the routes numerically. Walking the entire circuit, checking decorative prop collision and testing a second physical Mac remain open.
+The terrain spans 4,032 metres per side including the sea. The Reach and Headland are custom static meshes with collision. The market and causeway have the most detail. The uplands still have stretches of open terrain and each outlying site has a keeper. Additional encounters and civilian routines are unfinished. The terrain gradient tests sample the routes numerically. Walking the entire circuit, checking decorative prop collision and testing a second physical Mac remain open.
 
 ## Saves and limits
 
-The host saves the shared objective count, verdict and memorial progress in `Saved/SaveGames/Bellwater.sav`. Bellwater1 histories load with the memorial unfinished. The next successful save writes Bellwater2. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
+The host saves the shared objective count, verdict, memorial progress and lantern count in `Saved/SaveGames/Bellwater.sav`. Bellwater1 histories load with the memorial unfinished. Earlier histories start with no beacons lit. The next successful save writes Bellwater3. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
 
 The launcher copies the mannequin and animation assets from the local Unreal 5.9 Templates and Feature Packs installation to the ignored Content/Characters directory. Players and witnesses use temporary mannequin rigs. The spell effects still need distinct animations for each class. Expressway needs a separately licensed file. The game uses a fallback otherwise.
 

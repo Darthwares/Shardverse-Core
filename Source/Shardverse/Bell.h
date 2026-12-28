@@ -86,6 +86,9 @@ class ATideState : public AGameStateBase
     UPROPERTY(ReplicatedUsing = OnTide) int32 Verdict = 0;
     UPROPERTY(Replicated) int32 Shards = 0;
     UPROPERTY(ReplicatedUsing = OnTide) int32 Names = 0;
+    UPROPERTY(ReplicatedUsing = OnTide) int32 Signals = 0;
+    UPROPERTY() TArray<TObjectPtr<AActor>> SignalFires;
+    FVector Stations[3]{};
     UPROPERTY() TObjectPtr<AActor> Memorial;
     FVector Witness() const;
     UPROPERTY() TObjectPtr<AActor> Causeway;
@@ -103,7 +106,7 @@ class ATideState : public AGameStateBase
     TArray<FTransform> Drops;
     void ShowRain();
     FString SavePath() const;
-    void Persist();
+    bool Persist();
     UFUNCTION() void OnTide();
 };
 

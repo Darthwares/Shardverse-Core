@@ -43,6 +43,7 @@ output(depth,'OPACITY')
 assert u.EditorAssetLibrary.save_loaded_asset(m,False)
 
 m=start('M_Lantern')
+e.set_material_usage(m,u.MaterialUsage.MATUSAGE_NANITE)
 output(node('Constant3Vector',-380,-170,constant=u.LinearColor(.55,.26,.05,1)),'BASE_COLOR')
 output(node('Constant3Vector',-380,80,constant=u.LinearColor(3.2,1.14,.23,1)),'EMISSIVE_COLOR')
 e.set_material_usage(m,u.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
