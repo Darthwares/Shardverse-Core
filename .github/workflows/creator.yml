@@ -23,3 +23,5 @@ jobs:
           g++ -std=c++20 -O3 -Wall -Wextra -Werror Tools/RoadMask.cpp -o "$RUNNER_TEMP/road"
           "$RUNNER_TEMP/road" > "$RUNNER_TEMP/T_LanternRoad.tga"
           python3 Tests/check_road_mask.py "$RUNNER_TEMP/T_LanternRoad.tga"
+      - name: Check private MetaHuman package isolation
+        run: python3 Tests/StageNera.py

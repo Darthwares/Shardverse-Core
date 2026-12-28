@@ -75,6 +75,7 @@ class ATidekeeper : public ACharacter
     bool Settings=false,ClassicTurning=false,AutoRun=false,ShowTimings=false;
     bool bThrottled=false;
     float ForegroundCap=45.f;
+    bool bAppearanceChecked=false;
     bool bCameraReady=false;
     bool bCaptured=false;
     int SurveyStep=0;

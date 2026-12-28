@@ -1,8 +1,16 @@
 # Bellwater • The Borrowed Bell
 
-This early Unreal 5.9 game uses separate server and client processes on a Mac. It requires the Unreal 5.9 editor, full Xcode and Metal toolchain. It is an editor development build. It has no public matchmaking, account layer or network authentication.
+This Unreal 5.9 development build has no public matchmaking, account layer or network authentication. Only host for friends on a trusted LAN.
 
-## Play
+## Standalone Mac game
+
+Run `./Tools/PackageMac.command` with Xcode, Metal, Unreal 5.9 and its templates installed. The tool builds the Git index, including staged edits. It creates a separate project below Saved/Packages, provisions local engine templates and prints the path to **Play Bellwater**. Unstaged edits and private art stay out of the default cook. Keep the complete folder together. This is a local Development build, without distribution signing or notarization.
+
+* Open **Bellwater.command** in that folder for single player at 1440 × 900. Use `SHARD_QUALITY=economy ./Bellwater.command` from the folder for lower rendering cost. Opening the app directly skips the wrapper's resolution, quality and frame limits.
+* Open **Host Bellwater LAN.command** to play and host in the same process. The guest opens **Join Bellwater.command** from the same build and enters the host's private IPv4 address. The session ends when the host quits. Anyone who can reach the host may join. Keep UDP 7777 private.
+* To test on one Mac, use `./Bellwater.command local` and join 127.0.0.1. The packaged app uses its own sandbox and save. Editor saves are separate. No save migration is performed.
+
+## Editor play
 
 On macOS open **Bellwater.command** in the repository root. It starts a local server and opens the game once the server listens. The first build can take a few minutes. Click inside the game to capture input. Close the game with Command-Q to stop the paired server. If port 7777 is already in use by your server, open **Join Bellwater.command** and press Return.
 

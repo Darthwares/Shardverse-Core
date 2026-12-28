@@ -285,3 +285,25 @@ For each branch, sample the headless UnrealEditor server PID using macOS ps once
 | Flood | 39.6 s | 3.0% | 2,213 MiB | 2,213 MiB |
 
 The runs differ in memory residency and client timing. Do not infer a branch cost or size a guild host from this comparison. Repeat with a cooked standalone server and remote players over a sustained session.
+
+### Standalone Mac and character checks
+
+Build with `./Tools/PackageMac.command` using the staged source. Set BELLWATER_APP to the absolute path to Shardverse.app inside the resulting Play Bellwater folder.
+
+```sh
+export BELLWATER_APP="/absolute/path/to/Play Bellwater/Shardverse.app"
+codesign --verify --deep --strict "$BELLWATER_APP"
+Tests/SlopeSurvey.command watch
+Tests/PackagedJourney.command
+python3 Tests/StageNera.py
+```
+
+On the M4 Pro Mac mini with 24 GB, the Development package cooked Entry and the dynamically loaded Bellwater content. The balanced High Watch survey recorded ten grounded views and fifteen distinct memorial lights. The packaged app omits the editor screenshot trace. Each test gets a fresh container cache and checks sequence numbers and capture times against the corresponding camera stops. The reversal probe restarts if initial spawn and first camera stop land in different cells.
+
+The loopback test used a listen host, questing player and late observer with rendering disabled. Both choices reached two names and one goldwing. The restarted hosts restored phase 3, the corresponding verdict and both names. The test binds port 17894 and uses private test saves. It measures neither remote latency nor foreground frame time. A second physical Mac is still required. Engine warnings include the Fab dependency on ToolsetRegistry and the CSV profiler tool registration. Expressway remains absent from the clean package.
+
+The private Nera cook refused missing inputs. Three staging tests covered the runtime folder boundary, missing strike and linked file. With BELLWATER_REQUIRE_NERA=1 the complete mannequin survey failed the identity check as intended. CharacterStudio reloaded the scratch take with 63 changing speech curves and passed its speech and blink checks. The motion tool now checks 13 poses per clip on the selected body, relative to the pelvis, before reporting validation. The 22-clip reference test covers both attacks, eight directions at two speeds, idle, jump, fall and land. None of these tests establish visual quality on a dressed assembled actor.
+
+The launcher smoke test added isolated user and log paths plus BellTestWorld to the command. The game loaded Reach and applied the 45 FPS cap. This is a setting, not a throughput measurement. The Mac audio device reported a sample rate query warning before the mixer started. Listening quality remains unchecked.
+
+Run the packaged tests sequentially. When the launcher, network and graphics checks overlapped, one guest logged UGameEngine::HandleExitCommand and exited before the first verdict. The cause remains undetermined. Both branches passed on the final app when the journey ran alone.

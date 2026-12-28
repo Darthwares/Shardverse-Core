@@ -233,3 +233,13 @@ The static wall carries three cases. The local presentation of the last signal c
 The path under the fifteen lamps follows Ansel’s shift. The approach bends west of the keeper, meets the fifteen-metre patrol and ends in a narrow spur between flower beds. WatchCourt in Region.h supplies the centre lines to the terrain mask, patrol and clearance probes. Rebuild T_LanternRoad after moving them. Keep the west planting low and dark behind Ansel’s gold coat. The centre bed carries pink flowers and the eastern bed keeps its yellow irises.
 
 Ansel takes the spur during his existing pause. He goes even when the panes are dark. Lighting the signal changes his reply and hand light without changing his position. The route runs from shared world time and adds no replicated actor or server-side movement tick.
+
+### Private Mac fitting build
+
+The default package uses the template body. After the assembled actor, outfit, dependencies and motion pass editor review, migrate only the runtime assets into a fresh, ignored `Saved/ReviewedNera/Content` directory. Keep their original relative paths. The private cook includes **every Unreal package** in the three directories below. Inspect them for unrelated assets, recording data and Creator sources first.
+
+* MetaHumans/Nera contains BP_Nera and its character dependencies.
+* MetaHumans/Common contains only the shared assets this assembly uses.
+* BellwaterLocal/NeraMotion contains Nera_ABP_Unarmed, Strike1, Strike2 and the generated animation dependencies.
+
+Run `python3 Tests/StageNera.py` and `./Tools/PackageMac.command nera`. Staging rejects links and incomplete root sets. The script enables the exact actor in its isolated config, then runs the cooked High Watch survey with `BELLWATER_REQUIRE_NERA=1`. A fallback fails that check. Inspect all ten views, especially the hands on both blades, hair at distance and feet on stairs. Repeat as listen host and joining guest, including death and revival. A successful activation log proves neither facial acting nor performance. Keep this build private.

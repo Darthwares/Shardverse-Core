@@ -4,7 +4,9 @@ One Unreal world can host different game modes. Everyone in a session shares one
 
 ## Play Bellwater on Mac
 
-Open [Bellwater.command](Bellwater.command) with Unreal 5.9, Xcode and Metal installed. It launches a local server and connects your player. See [controls, LAN setup and saves](docs/bellwater.md). Run `./Bellwater.command build` after updating source.
+For a standalone Development build, run [Tools/PackageMac.command](Tools/PackageMac.command) and open **Bellwater.command** in the resulting **Play Bellwater** folder. Keep the folder intact. See [package and LAN instructions](docs/bellwater.md).
+
+For editor development, open [Bellwater.command](Bellwater.command) with Unreal 5.9, Xcode and Metal installed. It launches a local server and connects your player. See [controls, LAN setup and saves](docs/bellwater.md). Run `./Bellwater.command build` after updating source.
 
 Press **F10** for input and HUD preferences. [The shard quality standard](docs/shard-quality.md) defines the review roles and performance tests for Bellwater and future worlds.
 

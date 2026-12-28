@@ -1,5 +1,6 @@
 """Reject incomplete capture sessions. Visual approval remains a human review."""
 from pathlib import Path
+from datetime import datetime, timezone
 import math
 import re
 import struct
@@ -52,14 +53,36 @@ if not re.search(r"Ridge collision instances [1-9]\d*", data):
     sys.exit("No ridge collision")
 if not re.search(r"Bellwater windbreaks [1-9]\d* beds [1-9]\d* shrubs", data):
     sys.exit("Missing hillside planting")
+def capture_pairs(pattern, count):
+    # Editor traces name each capture. The standalone Mac binary omits
+    # screenshot tracing. Use only a fresh per-run directory in that case.
+    if frames.name == "Mac" and frames == log.parent / "user/Saved/Screenshots/Mac":
+        images = sorted(frames.glob("ScreenShot*.png"))
+        stops = [line for line in data.splitlines() if re.search(pattern, line)]
+        if len(stops) != count or len(images) != count:
+            sys.exit("Incomplete packaged capture set")
+        pairs = []
+        for i, (line, image) in enumerate(zip(stops, images)):
+            stamp = datetime.strptime(line.split("]")[0], "[%Y.%m.%d-%H.%M.%S:%f").replace(tzinfo=timezone.utc)
+            delay = image.stat().st_mtime - stamp.timestamp()
+            if image.stem != f"ScreenShot{i:05}" or not -.01 <= delay < 3:
+                sys.exit("Capture out of order or stale " + str(image))
+            pairs.append((re.search(pattern, line).groups(), image.stem))
+        return pairs
+    events = re.findall(pattern + r'|Tracing Screenshot "(ScreenShot\d+)"', data)
+    if len(events) != count * 2 or any(e[-1] for e in events[::2]) or any(not e[-1] for e in events[1::2]):
+        sys.exit("Expected matching view and capture pairs")
+    return [(event[:-1], shot[-1]) for event, shot in zip(events[::2], events[1::2])]
+
+
 if walk:
     steps = re.findall(r"Stair walk (\d) phase (\d) at .*?stone (\d)", data)
     if steps != [(str(i), str(j), str(j%2)) for i in range(5) for j in range(1,5)] or "Brinefold walks complete" not in data:
         sys.exit("Incomplete Brinefold stair traversal")
-    views = re.findall(r'Stair walk 4 phase (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
-    if len(views)!=8 or any(views[i*2][0]!=str(i+1) or not views[i*2+1][1] for i in range(4)):
-        sys.exit("Passage captures missing")
-    for _, shot in views[1::2]:
+    views = capture_pairs(r"Stair walk 4 phase (\d)", 4)
+    for i, (step, shot) in enumerate(views):
+        if step[0]!=str(i+1):
+            sys.exit("Passage captures missing")
         image = frames/(shot+".png")
         if not image.is_file() or image.stat().st_size<1024:
             sys.exit("Missing stair walk image")
@@ -173,18 +196,16 @@ for line in data.splitlines():
 if checked != len(places):
     sys.exit("Missing foliage view positions")
 pattern = r'Orchard stop (\d+)' if orchard else kind + r' survey (\d+) (.*?) at X=.*?hour ([\d.]+) storm ([\d.]+) grounded (\d)'
-events = re.findall(pattern + r'|Tracing Screenshot "(ScreenShot\d+)"', data)
-if len(events) != 2*len(places):
-    sys.exit("Expected matching view and capture pairs")
+pairs = capture_pairs(pattern, len(places))
 seen = set()
 captures = []
 for i, name in enumerate(places):
-    shot = events[2*i+1][-1]
+    view, shot = pairs[i]
     if orchard:
-        if events[2*i][0] != str(i+1):
+        if view[0] != str(i+1):
             sys.exit("Orchard screenshot order")
     else:
-        index, place, hour, storm, grounded, _ = events[2*i]
+        index, place, hour, storm, grounded = view
         if (index != str(i) or place != name or grounded != "1" or
             abs(float(hour)-hours[i]) > .05 or (float(storm) > .75) != (hours[i] == 11)):
             sys.exit("Unexpected location, weather or footing for " + name)

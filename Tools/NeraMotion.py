@@ -1,4 +1,5 @@
 """Select the assembled Nera body mesh in Bellwater and run this in UE 5.9."""
+import math
 import unreal as u
 
 lib = u.EditorAssetLibrary
@@ -63,6 +64,51 @@ def retarget(body, folder):
     u.log("Nera motion baked for " + body.get_path_name())
 
 
+def validate_motion(body, folder):
+    """Measure the baked motion against this body before migration."""
+    skeleton = body.get_editor_property("skeleton")
+    graph = u.load_asset(folder + "/Nera_ABP_Unarmed")
+    if not graph or graph.get_editor_property("target_skeleton") != skeleton:
+        raise RuntimeError("Locomotion graph has the wrong skeleton")
+    if not lib.load_blueprint_class(folder + "/Nera_ABP_Unarmed"):
+        raise RuntimeError("Cannot load the locomotion graph")
+
+    directions = ("Fwd", "Fwd_Left", "Fwd_Right", "Left", "Right", "Bwd", "Bwd_Left", "Bwd_Right")
+    clips = [f"Nera_MF_Unarmed_{pace}_{direction}" for pace in ("Walk", "Jog") for direction in directions]
+    clips += ["Nera_MM_" + state for state in ("Idle", "Jump", "Fall_Loop", "Land")]
+    clips += ["Strike1", "Strike2"]
+    options = u.AnimPoseEvaluationOptions()
+    options.set_editor_property("optional_skeletal_mesh", body)
+    for name in clips:
+        sequence = u.load_asset(folder + "/" + name)
+        if not sequence or sequence.get_editor_property("skeleton") != skeleton:
+            raise RuntimeError("Wrong or missing motion: " + name)
+        duration = sequence.get_play_length()
+        if not math.isfinite(duration) or duration <= 0:
+            raise RuntimeError("Empty clip: " + name)
+        points = {bone: [] for bone in ("hand_r", "hand_l", "foot_l", "foot_r", "head")}
+        for index in range(13):
+            pose = u.AnimPoseExtensions.get_anim_pose_at_time(sequence, duration * index / 12, options)
+            # Measure articulation relative to the pelvis. Root travel alone can carry a rigid pose.
+            pelvis = u.AnimPoseExtensions.get_bone_pose(pose, "pelvis", u.AnimPoseSpaces.WORLD).translation
+            for bone, track in points.items():
+                p = u.AnimPoseExtensions.get_bone_pose(pose, bone, u.AnimPoseSpaces.WORLD).translation
+                if not all(math.isfinite(v) for v in (p.x, p.y, p.z)):
+                    raise RuntimeError("Invalid pose: " + name)
+                track.append((p.x - pelvis.x, p.y - pelvis.y, p.z - pelvis.z))
+        travel = {bone: max(math.dist(a, b) for a in track for b in track) for bone, track in points.items()}
+        u.log("Nera pose " + name + " " + str({k: round(v, 1) for k, v in travel.items()}))
+        if min(p[2] for p in points["head"]) <= 20:
+            raise RuntimeError("Collapsed head pose: " + name)
+        if name.startswith("Strike"):
+            if max(travel["hand_r"], travel["hand_l"]) <= 25:
+                raise RuntimeError("Insufficient strike movement: " + name)
+        elif "_Unarmed_" in name:
+            if min(travel["foot_l"], travel["foot_r"]) <= 10:
+                raise RuntimeError("Insufficient foot movement: " + name)
+    return len(clips)
+
+
 if __name__ == "__main__":
     selected = u.EditorUtilityLibrary.get_selected_assets()
     if len(selected) != 1 or not isinstance(selected[0], u.SkeletalMesh) or not selected[0].get_path_name().startswith("/Game/MetaHumans/Nera/"):
@@ -71,3 +117,5 @@ if __name__ == "__main__":
     if mismatches:
         raise RuntimeError("Adapt the template Control Rig before baking. Check " + ", ".join(mismatches))
     retarget(selected[0], destination)
+    count = validate_motion(selected[0], destination)
+    u.log(f"Nera motion validated {count} clips. Inspect contact and clothing in game.")

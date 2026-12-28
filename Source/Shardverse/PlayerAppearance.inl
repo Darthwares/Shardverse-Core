@@ -110,12 +110,16 @@ static bool TryBellwaterHuman(ATidekeeper* Pawn)
     // Keep the animation graph on the pawn so TryGetPawnOwner and the movement
     // component stay valid. Both components use the exact same body mesh. The
     // assembly retains its face copy-pose graph, clothing, materials and grooms.
+    auto* PreviousMesh=Driver->GetSkeletalMeshAsset();
+    auto* PreviousGraph=Driver->GetAnimClass();
+    Driver->SetAnimInstanceClass(nullptr);
     Driver->SetSkeletalMesh(Mesh);
     Driver->SetAnimInstanceClass(Locomotion);
     if (!Driver->GetAnimInstance())
     {
         Driver->SetAnimInstanceClass(nullptr);
-        Driver->SetSkeletalMesh(nullptr);
+        Driver->SetSkeletalMesh(PreviousMesh);
+        Driver->SetAnimInstanceClass(PreviousGraph);
         return Reject(TEXT("animation initialization"));
     }
     for(int I=0;I<2;++I) Pawn->Melee[I]=Attacks[I];

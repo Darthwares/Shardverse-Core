@@ -835,7 +835,8 @@ void ATidekeeper::BeginPlay()
         return;
     }
     GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-88),FRotator(0,-90,0));
-    const bool bHuman=TryBellwaterHuman(this);
+    bAppearanceChecked=IsLocallyControlled() && IsPlayerControlled();
+    const bool bHuman=bAppearanceChecked && TryBellwaterHuman(this);
     if(!bHuman){
         GetMesh()->SetSkeletalMesh(Rig);
         GetMesh()->SetAnimInstanceClass(Locomotion);
@@ -847,7 +848,12 @@ void ATidekeeper::BeginPlay()
             if(FPackageName::DoesPackageExist(Clip)){
                 auto* Motion=LoadObject<UAnimSequence>(nullptr,*Clip);
                 auto* Skeleton=GetMesh()->GetSkeletalMeshAsset()->GetSkeleton();
-                if(Motion && Skeleton && Motion->GetSkeleton() && Skeleton->IsCompatibleForRuntime(Motion->GetSkeleton())){
+                // UE 5.9 exposes IsCompatibleForRuntime only with editor data.
+                // Both assets are loaded. Respect either declared compatibility list.
+                auto* Source=Motion?Motion->GetSkeleton():nullptr;
+                if(Skeleton && Source && (Skeleton==Source ||
+                    Skeleton->GetCompatibleSkeletons().Contains(TSoftObjectPtr<USkeleton>(Source)) ||
+                    Source->GetCompatibleSkeletons().Contains(TSoftObjectPtr<USkeleton>(Skeleton)))){
                     Melee[I]=Motion;
                     UE_LOG(LogTemp,Display,TEXT("Bellwater melee ready: %s"),*Clip);
                 }else UE_LOG(LogTemp,Warning,TEXT("Incompatible stance: %s"),*Clip);
@@ -1437,7 +1443,7 @@ void ATidekeeper::Controls()
     if(!bCameraReady){
         PC->SetControlRotation(FRotator(-8,0,0));
         bCameraReady=true;
-        if(GetNetMode()!=NM_ListenServer && FParse::Param(FCommandLine::Get(),TEXT("BellClient"))){
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellClient")) || FPlatformProperties::RequiresCookedData()){
             GConfig->GetInt(TEXT("Shardverse.View"),TEXT("Scale"),UIStep,GGameUserSettingsIni);
             GConfig->GetInt(TEXT("Shardverse.View"),TEXT("Sensitivity"),LookStep,GGameUserSettingsIni);
             GConfig->GetBool(TEXT("Shardverse.View"),TEXT("ShowTimings"),ShowTimings,GGameUserSettingsIni);
@@ -1792,6 +1798,15 @@ void ATidekeeper::Simulate(float Delta)
 void ATidekeeper::Tick(float Delta)
 {
     Super::Tick(Delta);
+    // On a listen host or a late join, possession can follow BeginPlay.
+    // Try once when the local player actually owns this pawn.
+    if(!bAppearanceChecked && !bWisp && IsLocallyControlled() && IsPlayerControlled()){
+        bAppearanceChecked=true;
+        if(TryBellwaterHuman(this)){
+            Shown=-1;
+            SetBellwaterHumanHidden(this,!Health);
+        }
+    }
 #if !UE_BUILD_SHIPPING
     if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
         FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk"))) CourtWalk(this,true);
@@ -1831,7 +1846,7 @@ void ATidekeeper::Tick(float Delta)
     SetActorHiddenInGame(!Health);
     SetActorEnableCollision(Health > 0);
     if(!bWisp && IsLocallyControlled()){
-        if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellClient"))){
+        if((GetNetMode()==NM_Client || GetNetMode()==NM_Standalone) && FParse::Param(FCommandLine::Get(),TEXT("BellClient"))){
             const bool Background=!FApp::HasFocus();
             if(bThrottled!=Background){
                 auto* Cap=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));

@@ -14,6 +14,7 @@ struct FGarden {
 #if !UE_BUILD_SHIPPING
     bool ProbeTurn=false;
     int TurnStep=0;
+    FIntPoint TurnOrigin{MAX_int32,MAX_int32};
 #endif
     FIntPoint Settled{MAX_int32,MAX_int32};
 
@@ -79,6 +80,10 @@ struct FGarden {
 #if !UE_BUILD_SHIPPING
         // Exercise a diagonal reversal during survey warm-up, without
         // teleporting the pawn or filling more tiles than normal per frame.
+        // A cooked launch can finish the spawn cell before the survey
+        // places the pawn. Only count a return to the actual start cell.
+        if(ProbeTurn && (TurnStep==1 || TurnStep==2) && Here!=TurnOrigin)
+            TurnStep=0;
         if(ProbeTurn && TurnStep==1){
             Here+=FIntPoint(1,1);
             ++TurnStep;
@@ -109,7 +114,7 @@ struct FGarden {
                 Count+=T.Rushes->GetInstanceCount()+T.Fronds->GetInstanceCount();
             }
 #if !UE_BUILD_SHIPPING
-            if(ProbeTurn && TurnStep==0) ++TurnStep;
+            if(ProbeTurn && TurnStep==0){ TurnOrigin=Here; ++TurnStep; }
             else if(ProbeTurn && TurnStep==2){
                 UE_LOG(LogTemp,Display,TEXT("Understory diagonal reversal restored"));
                 ++TurnStep;
