@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Region.h"
+#include "SoilTile.h"
 #include "Habitat.h"
 #include "RoadDirections.h"
 #if WITH_EDITOR
@@ -105,6 +106,7 @@ UMaterialInterface* Finish(const TCHAR* Name)
     return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Bellwater/Surfaces/M_"))+Name));
 }
 #include "Coast.inl"
+#include "Understory.inl"
 #include "LanternRoad.inl"
 void Village(UWorld *W,ATideState* State)
 {
@@ -146,6 +148,7 @@ void Village(UWorld *W,ATideState* State)
         Terrain->RegisterComponent();
     }
     DressCoast(Land);
+    if(W->GetNetMode()!=NM_DedicatedServer) Understory::Start(Land,Economy);
     Market(Land);
     for(double S:{-1.,1.})
         for(int K=0;K<5;K++)

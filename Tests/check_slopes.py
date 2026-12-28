@@ -1,5 +1,6 @@
 """Reject incomplete capture sessions. Visual approval remains a human review."""
 from pathlib import Path
+import math
 import re
 import struct
 import sys
@@ -28,6 +29,43 @@ else:
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
 kind = "Weather" if weather else "Slope"
+# Each capture must follow a completed refill at the pawn's current cell.
+# Returning to a previous cell after a long teleport must restore its count.
+if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
+    sys.exit("Expected one client foliage pool")
+if data.count("Understory diagonal reversal restored") != 1:
+    sys.exit("Foliage pool did not recover from a partial refill")
+before, after = data.split("Understory diagonal reversal restored")
+ready_line = r"Understory ready (-?\d+) (-?\d+) instances (\d+)"
+prior = re.findall(ready_line, before)
+restored = re.search(ready_line, after)
+if not prior or not restored or prior[-1] != restored.groups():
+    sys.exit("Foliage reversal did not restore the same cell and count")
+if before.rsplit("Understory ready", 1)[-1].count("Understory refill 2 tiles") < 2:
+    sys.exit("Foliage reversal did not exercise both refill directions")
+refills = re.findall(r"Understory refill (\d+) tiles ([\d.]+) ms", data)
+if not refills or any(int(n) not in (1, 2) for n, _ in refills):
+    sys.exit("Unbounded or missing foliage refill")
+times = sorted(float(t) for _, t in refills)
+print(f"Foliage refill CPU {len(times)} samples, p95 {times[math.ceil(.95*len(times))-1]:.3f} ms")
+ready = None
+visited = {}
+checked = 0
+for line in data.splitlines():
+    batch = re.search(ready_line, line)
+    if batch:
+        x, y, count = map(int, batch.groups())
+        if not 0 <= count <= 25*22*22 or visited.setdefault((x,y), count) != count:
+            sys.exit("Foliage budget or repeatability failure")
+        ready = x, y
+    view = re.search(kind + r" survey .* at X=([-\d.]+) Y=([-\d.]+)", line)
+    if view:
+        cell = tuple(math.floor(float(v)/1600) for v in view.groups())
+        if cell != ready or ("Ropewalk" not in line and not visited[cell]):
+            sys.exit(f"Foliage missing or stale at {cell}, last ready {ready}")
+        checked += 1
+if checked != len(places):
+    sys.exit("Missing foliage view positions")
 events = re.findall(kind + r' survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
 if len(events) != 2*len(places):
     sys.exit("Expected matching view and capture pairs")

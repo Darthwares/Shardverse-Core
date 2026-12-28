@@ -3,11 +3,34 @@
 #include "../Source/Shardverse/WestGate.h"
 #include "../Source/Shardverse/Habitat.h"
 #include "../Source/Shardverse/Region.h"
+#include "../Source/Shardverse/SoilTile.h"
 #include "../Source/Shardverse/RoadDirections.h"
 #include "../Source/Shardverse/WatchSchedule.h"
 using namespace Tide;
 int main()
 {
+    // Verify both triangle orientations and both sides of the 2 m / 8 m seams.
+    for(int i:{-73,-7,-6,0,5,6,73}) for(int j:{-7,-6,0,5,6,72}){
+        const Coast::SoilTile tile(i,j);
+        for(int a=0;a<16;++a) for(int b=0;b<16;++b){
+            const double x=16*i+a+.27,y=16*j+b+.61;
+            const auto sample=tile.At(x,y);
+            const double dx=x>=-96 && x<96?2:8,dy=y>=-96 && y<96?2:8;
+            const double left=std::floor(x/dx)*dx,bottom=std::floor(y/dy)*dy;
+            auto check=[&](double u,double v){
+                const double plane=sample.z+sample.gx*(u-x)+sample.gy*(v-y);
+                assert(std::abs(plane-Coast::Height(u,v))<1e-8);
+            };
+            check(left,bottom);
+            check(left+dx,bottom+dy);
+            if((x-left)/dx>(y-bottom)/dy) check(left+dx,bottom);
+            else check(left,bottom+dy);
+        }
+    }
+    for(int x=-1150;x<-100;x+=7){
+        assert(Coast::RoadCoverage(x,Coast::Ridge(x))>.99);
+        assert(Coast::RoadCoverage(x,Coast::Fork(x))>.99);
+    }
     int wood=0,rock=0,meadow=0;
     for(int x=-1400;x<=1400;x+=25) for(int y=-1400;y<=1400;y+=25){
         const auto p=Coast::Cover(x,y);

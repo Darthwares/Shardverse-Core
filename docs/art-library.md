@@ -135,3 +135,11 @@ Use `./Tools/CharacterStudio/Start.command voice` to open the private editor wit
 Review the saved MetaHuman Performance in /Game/Performances/Nera. Select that take and the assembled character’s Face_Archetype_Skeleton together and run the same script to export an animation to the Clips subfolder. Head movement stays with the body. The tool rejects empty or interrupted solves, static speech controls and duplicate destinations. Keep all takes and generated clips private. For dialogue timing, check jaw closure on consonants against the actual audio and repeat at gameplay LOD before enabling the clip.
 
 The local UE 5.9 implementation uses Epic’s installed MetaHumanAnimator/Content/Python/process_audio_performance.py for setup. The engine implementation of GetNumberOfProcessedFrames counts only nonempty frames. A scratch take returned 116 populated frames in 117 slots. Checking continuity inside the solved range allows an empty endpoint.
+
+### Windward grass and fern beds
+
+The player carries a window of 25 sixteen-metre tiles across the baked terrain. The client fills up to two tiles every 55 ms, starting under the pawn after a teleport. Per-cell seeds keep the beds in place on return. Each sample follows the actual triangle under its roots. Dense grass gives way to shorter growth above 145 m, bare rock on steep faces and clear ground around the plots. RoadMask and the scatter pass share RoadCoverage in Region.h.
+
+The optional StyleHex forest grass uses 65 triangles per clump. Its sample material expects a terrain virtual texture that the Reach does not write. [PrepareFab.py](../Tools/PrepareFab.py) creates a private MI_SaltGrass with the pack’s gradient and disables the sample terrain lookup. The runtime uses this only when both it and the mesh are present. The public Poly Haven clump has 599 triangles, so it uses fewer, broader tufts. Economy thins both versions. Ferns use the same mesh in both.
+
+[VergeFade.py](../Tools/VergeFade.py) derives the public masked foliage materials from the grass and leaf graphs. Preserve the original alpha channel when rebuilding. The derived materials fade with instance distance without changing the market garden materials. The tool stops at an existing destination. Check the two generated materials in a clean editor build before committing.

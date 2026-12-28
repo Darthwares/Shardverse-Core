@@ -15,7 +15,7 @@ mkdir -p Saved/Logs
 review=$(mktemp -d "$PWD/Saved/Logs/Slopes.XXXXXX")
 echo "Review files in $review"
 "$editor" "$PWD/Shardverse.uproject" '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' \
- -game -windowed -ResX=1440 -ResY=900 -BellTestWorld -BellRoadSurvey "$survey" \
+ -game -windowed -ResX=1440 -ResY=900 -BellTestWorld -BellRoadSurvey -BellVergeTurn "$survey" \
  -NoSplash -NoLiveCoding -unattended -nosound -NoSteam "-ExecCmds=$shard_graphics" \
  "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" \
  "-abslog=$review/survey.log" >"$review/output" 2>&1
