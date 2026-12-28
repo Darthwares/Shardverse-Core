@@ -67,3 +67,9 @@ The following models and textures are available under [Poly Haven’s CC0 licens
 | Houses and docks | [Old stone wall](https://polyhaven.com/a/old_stone_wall), [grey roof tiles](https://polyhaven.com/a/grey_roof_tiles), [wood](https://polyhaven.com/a/wood_table_001) |
 
 The public checkout contains the converted assets. Raw source files for reimport are separate. Epic template resources stay out of Git. Install them through the engine launcher on each development machine.
+
+## People on the night watch
+
+Walk west from the market to meet Pell, the rope maker. Dara walks the other end of the street. Look for Nessa at the nets, Siv near the register and Ansel on high ground. Approach within 3.2 metres with a clear view, clear your target with Escape and press G to speak. Their replies change after the choice at the bell and as the beacon fires spread. These conversations are local to the listener. E still advances the shared story.
+
+Residents make fewer trips in bad weather and rest longer at night. Watch for the hand lamps as the beacons answer. Listen for the shore at the eastern end of the street. Flooding carries that sound into the market. A successful ring and the three signal fires have distinct bell pitches. The sound occurs when the event happens and does not replay on joining.

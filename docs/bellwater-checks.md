@@ -16,7 +16,7 @@ zsh -n Bellwater.command
 ./Tests/Journey.command
 ```
 
-The native checks cover four spell kits, invalid casts, history transitions, weather and trail slopes. Journey runs Unreal on loopback port 17877 with rendering disabled. It copies the editor build and configuration to a temporary project, links Content and creates separate saves. Each run starts a VoidSlinger, fights three echoes, decides the fate of the crossing, visits the witness and returns to the bell. A second client joins after the memorial. The last server loads the flooded history. Inspect Saved/Logs/Journey.* for the individual stages. The test uses development-only input automation and needs the editor installed.
+The native checks cover four spell kits, invalid casts, history transitions, weather and trail slopes. The default journey runs Unreal on loopback port 17879 with rendering disabled. It copies the editor build and configuration to a temporary project, links Content and creates separate saves. Each run starts a VoidSlinger, fights three echoes, decides the fate of the crossing, visits the witness and returns to the bell. A second client joins after the memorial. The last server loads the flooded history. Inspect Saved/Logs/Journey.* for the individual stages. The test uses development-only input automation and needs the editor installed.
 
 To reproduce the visual checks, run in a test checkout. The survey reads Saved/SaveGames/BellwaterReview.sav. Leave it absent for a fresh village or use a copy of the saved flood verdict. The camera visits the market at three hours, High Watch and the First Quay. Look under Saved/Screenshots/MacEditor after automatic exit.
 
@@ -31,7 +31,7 @@ UE_ROOT="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 
 The initial crossing stranded the automated walker. A fixed stone landing closed the gap. Tests using the old Bellwater1 saves also reached both witnesses. The public art set launched separately without marketplace content. A second local client joined the normal host. Visual review caught an incorrect direction at zero distance and an opaque flooded road.
 
-The Lantern Road adds three keepers and three shared beacons. Next, walk back from High Watch along the ridge with a companion and test rejoining at the market during each stage. A second physical machine, interrupted writes, death and return during an encounter, the performance of the full circuit, final character art and a packaged distribution still need validation. The public CI job runs the creator and portable native checks. The Unreal tests run locally.
+The Lantern Road adds three keepers and three shared beacons. Two visitors completed the return from High Watch. Next, test rejoining at the market during each beacon stage. A second physical machine, interrupted writes, death and return during an encounter, the performance of the full circuit, final character art and a packaged distribution still need validation. The public CI job runs the creator and portable native checks. The Unreal tests run locally.
 
 ## Balanced profile measurements
 
@@ -63,7 +63,7 @@ A separate checkout using only the public art and engine templates also built an
 | Area | Result | Evidence |
 |---|---|---|
 | Shared world history | Passed locally | Both verdicts, memorial, late clients and restart passed on loopback. The separate flood save restored all three lanterns. |
-| Region traversal | Partial | The northern return route passed. Two visitors walked from Brinefold to the register and onward to High Watch. The return to market via the ridge is still open. |
+| Region traversal | Partial | The northern return route passed. Two visitors walked from Brinefold to the register and onward to High Watch. Two visitors also completed the return via the ridge in a separate run. |
 | Art review | Partial | Surveyed all three keepers with and without the local packs. Both sets have 21 collision footprints. The private build uses 19 local facades. The public build falls back to the shared models. The rampart now has a stone interior and keepers face the road. Widow’s Fold still loses detail against the bright horizon. |
 | Character | Blocked | The Unreal Python settings check passed. Creator Core Data is missing, so all gameplay tests used the template character. |
 | Remote play | Untested | Both network clients ran on one Mac. |
@@ -80,3 +80,15 @@ A separate checkout using only the public art and engine templates also built an
 With the terrain material and roadside stops installed, the High Watch benchmark passed again on the same M4 Pro at 1440×900 Balanced. The 1,700 warmed frames averaged 22.23 ms at the 45 fps cap. Frame time p95 was 22.38 ms, GPU p95 18.80 ms, game thread p95 1.44 ms and render thread p95 2.63 ms. This is a stationary view, not a full journey measurement.
 
 The five views were also rendered from a fresh source export with only the engine template resources supplied locally. The public fallback reported 12 groups, three gauges and zero Provençal facades. The stall, well, cart and both upper gauges were visible. Some shadows and sparse vegetation remain evident in the public set.
+
+## Watch, return journey and movement
+
+* `Tests/Journey.command homeward` seeds an isolated server on port 17883 at High Watch. Two clients followed separate tracks to the market with all three fires lit. The first walk took 4 minutes 32 seconds. This run preceded the cosmetic residents and audio. It used the same road collision.
+* The native test samples each of five paths at 20 Hz for 48 minutes of simulated time. It checks speed, turn continuity, departure counts, darkness and beacon responses. The client extracts a 450 cm stride over 1.5 seconds from the source animation.
+* Replace `-BellSurvey` in the visual command with `-BellRoadSurvey -BellWatchReview -DeterministicAudio` on a clean disposable save. This standalone review omits hostile echoes and stages the ring, five camera positions and Pell's greeting. Inspect the six screenshots and listen to `Saved/BouncedWavFiles/BellwaterWatch.wav`. The second mix had an audible shoreline and a toll at two seconds. The rendered review showed Pell's dry-market reply and the night lamp lighting the road.
+* The default journey passed again after the watch changes. Both decisions reached the memorial, both late visitors saw the correct history and restart restored the flooded result. Only the original dry visitor logged the toll. These clients use silent headless playback, so the network test verifies event delivery only.
+* Run `Tests/NeraMotion.py` via Unreal's ExecutePythonScript command with AnimToTexture, IKRig, PythonScriptPlugin and EditorScriptingUtilities enabled in a disposable checkout. The old mannequin produced Control Rig warnings for clavicle and finger parent changes. The preflight now flags this mesh. Quinn passed and the editor produced 27 assets, including both strikes, the locomotion graph and its dependencies. The test also verifies refusal to overwrite that output. The separate MetaHuman assembly and in-game character review remain open.
+
+### Market performance after the watch changes
+
+The 1440×900 Balanced run **failed** both 33.33 ms limits. Across 1,700 frames the mean was 82.69 ms (12.1 fps), p95 frame time was 168.23 ms and GPU p95 was 34.87 ms. The first 200 measured frames had median frame and GPU times of 22.22 and 15.94 ms. At frames 1350–1549 the medians were 126.08 and 25.38 ms. macOS reported loginwindow as the foreground app during the capture. This run cannot isolate the cost of the new residents. Repeat with the game in focus before comparing it to the earlier market result. The profiler now prints medians in 200-frame windows on failure, with the full sample still used for the pass decision.

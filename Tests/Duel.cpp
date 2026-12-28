@@ -2,9 +2,29 @@
 #include <cassert>
 #include "../Source/Shardverse/Region.h"
 #include "../Source/Shardverse/RoadDirections.h"
+#include "../Source/Shardverse/WatchSchedule.h"
 using namespace Tide;
 int main()
 {
+    for(const auto& route:Coast::Rounds){
+        auto previous=Coast::Watch(route,0.,0);
+        bool dayOff=false,nightLit=false;
+        int departures=0;
+        for(int n=1;n<=2880*20;n++){
+            const double time=n*.05;
+            const auto v=Coast::Watch(route,time,0);
+            const auto sky=Coast::Climate(time);
+            assert(std::hypot(v.x-previous.x,v.y-previous.y)<=route.speed*.05+.00001);
+            assert(std::abs(std::remainder(v.turn-previous.turn,360.))<13.);
+            if(sky.Light<-.1){ assert(v.lit); nightLit=true; }
+            dayOff|=sky.Light>.6 && !v.lit;
+            if(v.walking && !previous.walking) ++departures;
+            const auto answered=Coast::Watch(route,time,route.signal);
+            assert(answered.lit && answered.x==v.x && answered.y==v.y);
+            previous=v;
+        }
+        assert(dayOff && nightLit && departures>=72 && departures<=144);
+    }
     const Coast::Directions directions;
     // Rejoining in the market or at an earlier keeper must lead to the
     // requested keeper without doubling back at the fork or the west gate.

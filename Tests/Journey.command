@@ -7,6 +7,7 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$engine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 [[ -x "$editor" && -f Binaries/Mac/libUnrealEditor-Shardverse.dylib ]] || { echo 'Build Bellwater first.'; exit 1; }
 port=17879
+[[ ${1:-} != homeward ]] || port=17883
 [[ ${1:-} != clearance ]] || port=17882
 [[ ${1:-} != fault ]] || port=17881
 [[ ${1:-} != west ]] || port=17880
@@ -78,28 +79,32 @@ if [[ ${1:-} == fault ]]; then
  echo 'Rejected invalid history and recovered from failed save'
  exit 0
 fi
-if [[ ${1:-} == west ]]; then
- echo 'Bellwater3 3 1 2 1' > Saved/SaveGames/BellwaterTest.sav
- launch west-host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellStation=0 -BellWest
- expectlog west-host "listening on port $port"
- launch leader 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellWest
- expectlog leader 'West departing Brinefold'
- launch partner 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellWest -BellPartner
- expectlog partner 'West departing Brinefold'
+if [[ ${1:-} == west || ${1:-} == homeward ]]; then
+ flag=-BellWest; station=0; count=1; start='West departing Brinefold'; end='West reached High Watch signals 3'
+ if [[ $1 == homeward ]]; then
+  flag=-BellHomeward; station=2; count=3; start='Homeward departing'; end='Homeward complete'
+ fi
+ echo "Bellwater3 3 1 2 $count" > Saved/SaveGames/BellwaterTest.sav
+ launch route-host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellStation=$station "$flag"
+ expectlog route-host "listening on port $port"
+ launch leader 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' "$flag"
+ expectlog leader "$start"
+ launch partner 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' "$flag" -BellPartner
+ expectlog partner "$start"
  for i in {1..960}; do
-  if grep -qE 'West stalled|recovered player below shore|: Error:' "$logs"/*.log; then
-   grep -E 'West stalled|recovered player below shore|: Error:' "$logs"/*.log
+  if grep -qE '(West|Homeward) stalled|recovered player below shore|: Error:' "$logs"/*.log; then
+   grep -E '(West|Homeward) stalled|recovered player below shore|: Error:' "$logs"/*.log
    exit 1
   fi
-  if grep -q 'West reached High Watch signals 3' "$logs/leader.log" && grep -q 'West reached High Watch signals 3' "$logs/partner.log"; then
+  if grep -qF "$end" "$logs/leader.log" && grep -qF "$end" "$logs/partner.log"; then
    grep -qx 'Bellwater3 3 1 2 3' Saved/SaveGames/BellwaterTest.sav
-   echo 'Both visitors reached High Watch'
+   echo "Both visitors completed $1"
    exit 0
   fi
   for p in "${pids[@]}"; do kill -0 "$p" || exit 1; done
   sleep 1
  done
- echo 'Western road timed out'; exit 1
+ echo 'Route timed out'; exit 1
 fi
 if [[ ${1:-} == lights ]]; then
  echo 'Bellwater2 3 2 2' > Saved/SaveGames/BellwaterTest.sav

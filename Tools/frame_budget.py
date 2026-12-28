@@ -42,4 +42,14 @@ for key, series in values.items():
     if key in ("FrameTime", "GPUTime") and p95 > args.p95:
         passed = False
 print(f"Throughput {1000/statistics.mean(values['FrameTime']):.1f} fps")
+if not passed:
+    # Preserve the full failing sample. Show changes over time without
+    # assuming that a gap between frame and GPU time is caused by rendering.
+    print("Failure breakdown in ms, medians per window")
+    print("Frames      Frame     GPU    Game  Render")
+    for start in range(0, args.frames, 200):
+        end = min(start + 200, args.frames)
+        span = f"{args.warmup + start}-{args.warmup + end - 1}"
+        print(f"{span:10}" + "".join(
+            f"{statistics.median(series[start:end]):8.2f}" for series in values.values()))
 raise SystemExit(0 if passed else 1)

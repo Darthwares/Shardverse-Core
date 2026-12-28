@@ -97,3 +97,17 @@ The local Unreal 5.9 Python commandlet accepted the skin, iris and assembly sett
 The ground material uses the shared leafy grass and mossy cobblestone textures. Both terrain meshes sample the same mask in world space. The path follows the actual terrain, including across triangle boundaries. This replaces the separate courses of stone that previously dipped under the western surface. The public cart, stall and well remain available when the local Provençal cart, barn and shrine are absent.
 
 To rebuild the mask after changing the road curves, compile [RoadMask.cpp](../Tools/RoadMask.cpp) as C++20. Its header gives the bake command. Execute [RoadSurface.py](../Tools/RoadSurface.py) in the Unreal editor to regenerate T_LanternRoad and M_Reach. The 4,096-square linear mask has one sample per half metre. Its origin is (−1,664, −448) metres. Verify the Linear Grayscale sampler with a rendered Metal launch. A headless import alone cannot catch shader failures.
+
+### Nera’s movement and combat
+
+After migrating the reviewed assembly to the private Bellwater workspace, select the **body Skeletal Mesh** inside `/Game/MetaHumans/Nera/`. Run [NeraMotion.py](../Tools/NeraMotion.py) from Unreal's Python console with IK Rig, Skeletal Mesh Modifiers and editor scripting available. Use the body mesh only. The tool compares the parent bones used for foot placement, arms and grips with the template. If they differ, stop and adapt the Control Rig to the actual character. Never change the engine skeleton's compatibility list to suppress a warning.
+
+The UE 5.9 batch IK tool generates two rigs, a retargeter, a movement Blueprint, its blend space, directional clips, jump, landing and two attacks under `/Game/BellwaterLocal/NeraMotion`. It prefers locally prepared sword strikes and uses the template attacks when absent. Existing output prevents another bake. Inspect partial output after errors. Keep generated packages and assembled characters out of the public source archive.
+
+Before activating the local appearance, review the graph compile messages, all eight walk and jog directions and the two sword poses. Compare foot planting on the ridge and grip contact throughout both strikes. Confirm that clothing follows the torso, face pose follows the head and the hands stay on the hilts. Test the local and remote views, then repeat the market profile. The adapter requires the new Blueprint and both strikes on the assembled body skeleton. This pipeline handles body movement. Facial performance and lip sync need separate takes.
+
+### Market and watch
+
+The west apron shares the world-space terrain material. The road mask covers both segments to avoid stretching a single stone across the entire crossing. Five cosmetic residents share the template walk and idle clips. The path rate derives from extracted stride length. Their position follows shared time and beacon state, without a replicated actor or collision per resident. They are visible within 110 metres of their route centre.
+
+Two original generated sound effects are embedded as Sound Waves. The shingle loop uses a crossfaded seam and a separate mono bronze strike changes pitch by site. [ShoreSounds.py](../Tools/ShoreSounds.py) reimports the prepared WAVs from a local staging directory. Neither source recordings nor the authoring tools are required to play.

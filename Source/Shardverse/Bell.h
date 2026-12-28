@@ -43,6 +43,9 @@ class ATidekeeper : public ACharacter
     UPROPERTY(Replicated) float Timers[4];
     UPROPERTY(Replicated) float LockUntil = 0;
     UPROPERTY() TObjectPtr<ATidekeeper> FocusUnit;
+    void Greet();
+    FString ResidentLine;
+    double SaidUntil=-1;
     UFUNCTION(Server, Reliable) void Invoke(int32 Slot, ATidekeeper *Unit);
     UFUNCTION(NetMulticast, Unreliable) void Flash(int32 Slot, ATidekeeper *Unit);
     UPROPERTY() TObjectPtr<class USpringArmComponent> Boom;
@@ -101,6 +104,17 @@ class ATideState : public AGameStateBase
     UPROPERTY() TObjectPtr<class AExponentialHeightFog> Fog;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Dome;
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Lanterns;
+    UPROPERTY() TArray<TObjectPtr<class USkeletalMeshComponent>> Residents;
+    UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> HandLights;
+    UPROPERTY() TObjectPtr<class UAnimSequence> Walk;
+    UPROPERTY() TObjectPtr<class UAnimSequence> Idle;
+    UPROPERTY() TObjectPtr<class USoundWave> Toll;
+    UPROPERTY() TObjectPtr<class UAudioComponent> Wash;
+    double Stride=0,NextMix=0;
+    int32 FindResident(const ATidekeeper* Visitor) const;
+    void StartWatch(AActor* Streets);
+    void UpdateWatch();
+    UFUNCTION(NetMulticast, Unreliable) void SoundBell(int32 Site);
     void UpdateSky();
     UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Rain;
     TArray<FTransform> Drops;

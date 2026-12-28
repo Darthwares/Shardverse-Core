@@ -14,6 +14,8 @@ static double coverage(double x,double y){
     const double ridge=std::clamp(x,-1480.,-33.);
     d=std::min(d,std::hypot((y-Ridge(ridge))/std::hypot(1.,5*(Ridge(ridge+.1)-Ridge(ridge-.1))),x-ridge));
     d=std::min(d,std::hypot(x+1160.,y-std::clamp(y,Ridge(-1160.),Fork(-1160.))));
+    d=std::min(d,std::hypot(x-std::clamp(x,-33.,-14.),y));
+    d=std::min(d,std::hypot(x+31.5,y-std::clamp(y,0.,34.)));
     if(d>5.) return 0.;
     // Worn shoulders, widened at the two keeper yards.
     const double yard=1.-Ease(1.,6.,std::hypot(x+1160.,std::min(std::abs(y-Ridge(-1160.)),std::abs(y-Fork(-1160.)))));

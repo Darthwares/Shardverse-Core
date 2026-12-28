@@ -19,7 +19,7 @@ if [[ "$mode" != server ]]; then
   fi
  done
  sourceArt="$root/Templates/TemplateResources/High/Characters/Content"
- for asset in Mannequins/Meshes/SKM_Manny_Simple.uasset Mannequins/Anims/Unarmed/ABP_Unarmed.uasset \
+ for asset in Mannequins/Meshes/SKM_{Manny,Quinn}_Simple.uasset Mannequins/Anims/Unarmed/{MM_Idle,Walk/MF_Unarmed_Walk_Fwd}.uasset Mannequins/Anims/Unarmed/ABP_Unarmed.uasset \
               Mannequins/Anims/Unarmed/Attack/MM_Attack_{01,02}.uasset; do
   if [[ ! -f "Content/Characters/$asset" ]]; then
    if [[ ! -f "$sourceArt/$asset" ]]; then

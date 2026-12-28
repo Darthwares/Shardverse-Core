@@ -1,4 +1,12 @@
 #include "Bell.h"
+#include "WatchSchedule.h"
+#if !UE_BUILD_SHIPPING
+#include "AudioMixerBlueprintLibrary.h"
+#endif
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWave.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Region.h"
 #include "RoadDirections.h"
@@ -52,6 +60,7 @@
 #include "Net/UnrealNetwork.h"
 #include "PlayerAppearance.inl"
 #include "WalkReview.inl"
+#include "Homeward.inl"
 
 namespace
 {
@@ -147,7 +156,7 @@ void Village(UWorld *W)
     // meshes meet. A continuous stone apron gives the road real collision.
     auto Apron=[&](FVector P,FVector S){
         auto* Slab=Shape(Land,TEXT("Cube"),P,S,Foam,true);
-        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(TEXT("Block")));
+        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(TEXT("Reach")));
     };
     Apron({-2480,0,-51},{1870,515,106});
     Apron({-3150,1770,-54},{515,3050,110});
@@ -167,6 +176,8 @@ void Village(UWorld *W)
         Ornament(Land,TEXT("Toll"),{4000,0,611});
 }
 } // namespace
+
+#include "Watch.inl"
 
 void ATideState::UpdateSky()
 {
@@ -294,6 +305,10 @@ void ABellMode::BeginPlay()
     for (int I=0;I<8;I++){
         GetWorld()->SpawnActor<AQuayCrate>(FVector(920+I*512,I%4<2?296:-282,90),FRotator(0,17*I,0));
     }
+#if !UE_BUILD_SHIPPING
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellRoadSurvey")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("BellWatchReview"))) return;
+#endif
     for (int I = 0; I < 5; ++I)
     {
         FTransform T(FVector(1450 + I * 750, (I % 2 ? 1 : -1) * 176, 105));
@@ -475,6 +490,7 @@ void ATideState::BeginPlay()
         }
     }
     if(GetNetMode()!=NM_DedicatedServer){
+        StartWatch(Ruins);
         // The owner of the well and the last ferryman occupy opposite shores.
         for(int I=0;I<2;I++){
             auto* Keeper=NewObject<USkeletalMeshComponent>(Ruins);
@@ -586,7 +602,8 @@ void ATidekeeper::BeginPlay()
     int32 Index=-1;
     if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Value(FCommandLine::Get(),TEXT("BellStation="),Index) && Index>=0 && Index<3){
-        if(auto* S=GetWorld()->GetGameState<ATideState>(); S && (S->Signals==Index || (Index==0 && S->Signals==1 && FParse::Param(FCommandLine::Get(),TEXT("BellWest")))))
+        if(auto* S=GetWorld()->GetGameState<ATideState>(); S && (S->Signals==Index ||
+            (Index==2 && S->Signals==3 && FParse::Param(FCommandLine::Get(),TEXT("BellHomeward"))) || (Index==0 && S->Signals==1 && FParse::Param(FCommandLine::Get(),TEXT("BellWest")))))
             SetActorLocation(S->Stations[Index]+FVector(-185,0,70),false,nullptr,ETeleportType::TeleportPhysics);
     }
 #endif
@@ -608,23 +625,23 @@ void ATidekeeper::BeginPlay()
         return;
     }
     GetMesh()->SetRelativeLocationAndRotation(FVector(0,0,-88),FRotator(0,-90,0));
-    const bool bHuman=TryBellwaterHuman(this,Locomotion);
+    const bool bHuman=TryBellwaterHuman(this);
     if(!bHuman){
         GetMesh()->SetSkeletalMesh(Rig);
         GetMesh()->SetAnimInstanceClass(Locomotion);
-    }
-    // Preload both clips outside combat. The server alone resolves damage and movement.
-    Melee[0]=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01"));
-    Melee[1]=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02"));
-    for(int I=0;I<2;++I){
-        const FString Clip=FString::Printf(TEXT("/Game/BellwaterLocal/Combat/Slash%d"),I+1);
-        if(FPackageName::DoesPackageExist(Clip)){
-            auto* Motion=LoadObject<UAnimSequence>(nullptr,*Clip);
-            auto* Skeleton=GetMesh()->GetSkeletalMeshAsset()->GetSkeleton();
-            if(Motion && Skeleton && Motion->GetSkeleton() && Skeleton->IsCompatibleForRuntime(Motion->GetSkeleton())){
-                Melee[I]=Motion;
-                UE_LOG(LogTemp,Display,TEXT("Bellwater melee ready: %s"),*Clip);
-            }else UE_LOG(LogTemp,Warning,TEXT("Incompatible stance: %s"),*Clip);
+        // Preload both clips outside combat. The server alone resolves damage and movement.
+        Melee[0]=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01"));
+        Melee[1]=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02"));
+        for(int I=0;I<2;++I){
+            const FString Clip=FString::Printf(TEXT("/Game/BellwaterLocal/Combat/Slash%d"),I+1);
+            if(FPackageName::DoesPackageExist(Clip)){
+                auto* Motion=LoadObject<UAnimSequence>(nullptr,*Clip);
+                auto* Skeleton=GetMesh()->GetSkeletalMeshAsset()->GetSkeleton();
+                if(Motion && Skeleton && Motion->GetSkeleton() && Skeleton->IsCompatibleForRuntime(Motion->GetSkeleton())){
+                    Melee[I]=Motion;
+                    UE_LOG(LogTemp,Display,TEXT("Bellwater melee ready: %s"),*Clip);
+                }else UE_LOG(LogTemp,Warning,TEXT("Incompatible stance: %s"),*Clip);
+            }
         }
     }
     if(!bHuman) for(int I=0;I<GetMesh()->GetNumMaterials();++I)
@@ -708,6 +725,69 @@ void ATidekeeper::Controls()
         auto* S=GetWorld()->GetGameState<ATideState>();
         const double Now=GetWorld()->GetTimeSeconds();
         if(!S || Now<NextTest) return;
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellWatchReview"))){
+            if(SurveyStep>=16){ PC->ConsoleCommand(TEXT("quit")); return; }
+            if(SurveyStep==14){
+                S->ClockOrigin=2896.-Now;
+                S->UpdateSky();
+                SetActorLocation(FVector(-810,-90,150),false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(-10,0,0));
+                NextTest=Now+1.5;
+                ++SurveyStep;
+                return;
+            }
+            if(SurveyStep==15){
+                Greet();
+                if(!ResidentLine.StartsWith(TEXT("Pell"))) UE_LOG(LogTemp,Error,TEXT("Greeting failed"));
+                UE_LOG(LogTemp,Display,TEXT("Greeting %s"),*ResidentLine);
+                FScreenshotRequest::RequestScreenshot(true);
+                NextTest=Now+2.;
+                ++SurveyStep;
+                return;
+            }
+            if(SurveyStep==0){
+                S->Shards=3; S->OnTide();
+                SetActorLocation(FVector(3950,0,135),false,nullptr,ETeleportType::TeleportPhysics);
+                S->ClockOrigin=1450-Now;
+                S->UpdateSky();
+                NextTest=Now+10;
+            }else if(SurveyStep==1){
+                UAudioMixerBlueprintLibrary::StartRecordingOutput(this,12);
+                NextTest=Now+2.;
+            }else if(SurveyStep==2){
+                Invoke(4,nullptr);
+                UE_LOG(LogTemp,Display,TEXT("Watch decision %d at %s"),S->Verdict,*GetActorLocation().ToString());
+                NextTest=Now+7.;
+            }else if(SurveyStep==3){
+                UAudioMixerBlueprintLibrary::StopRecordingOutput(this,EAudioRecordingExportType::WavFile,
+                    TEXT("BellwaterWatch"),TEXT(""));
+                NextTest=Now+2.;
+            }else{
+                const int I=(SurveyStep-4)/2;
+                if(!S->Residents.IsValidIndex(I)){ UE_LOG(LogTemp,Error,TEXT("Watch actor missing")); PC->ConsoleCommand(TEXT("quit")); return; }
+                if(SurveyStep%2==0){
+                    const auto& R=Coast::Rounds[I];
+                    const auto Offset=R.site<0?FVector::ZeroVector:Outposts[R.site];
+                    FVector Aim=Offset+FVector((R.ax+R.bx)*.5,(R.ay+R.by)*.5,0);
+                    const FVector Vantage[]={{5,1.8,0},{-5,1.8,0},{-4,-1,0},{4,2,0},{-2,5,0}};
+                    FVector Feet=Aim+Vantage[I];
+                    Feet.Z=(I<2?.02:SettlementGround(Feet.X,Feet.Y))+1.3;
+                    S->ClockOrigin=2880.+(I%2==0?0.:1440.)+.21*R.offset+
+                        .5*std::hypot(R.bx-R.ax,R.by-R.ay)/R.speed-Now-4.;
+                    S->UpdateSky();
+                    SetActorLocation(Feet*100.,false,nullptr,ETeleportType::TeleportPhysics);
+                    PC->SetControlRotation(FRotator(-8,(Aim-Feet).Rotation().Yaw+(I==2?13.:-13.),0));
+                    NextTest=Now+4.;
+                }else{
+                    UE_LOG(LogTemp,Display,TEXT("Watch scene %d actor %s feet %s lit %d"),I,*S->Residents[I]->GetComponentLocation().ToString(),
+                        *S->Residents[I]->GetSocketLocation(TEXT("foot_l")).ToString(),S->HandLights[I]->IsVisible());
+                    FScreenshotRequest::RequestScreenshot(true);
+                    NextTest=Now+1.5;
+                }
+            }
+            ++SurveyStep;
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("BellWesternSurvey"))){
             using namespace Western;
             constexpr int StopsToVisit[]={1,2,4,9,11};
@@ -759,6 +839,8 @@ void ATidekeeper::Controls()
         ++SurveyStep;
         return;
     }
+    if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("BellHomeward"))){ HomewardReview(this,PC); return; }
     if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Param(FCommandLine::Get(),TEXT("BellWest"))){ WesternReview(this,PC); return; }
     if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){ WalkReview(this,PC); return; }
@@ -984,6 +1066,7 @@ void ATidekeeper::Controls()
                               (School == Tide::Blades || School == Tide::Rift || !FocusUnit || FocusUnit->bWisp)
                           ? this
                           : FocusUnit.Get());
+    if (Tap(EKeys::G)) Greet();
     if (Tap(EKeys::E)) Invoke(6,nullptr);
     if (Tap(EKeys::R))
         Invoke(4, nullptr);
@@ -1021,6 +1104,7 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
             if(GetWorld()->LineTraceTestByChannel(GetActorLocation(),GS->Stations[I],ECC_Visibility,Sight)) return;
             ++GS->Signals;
             if(!GS->Persist()){ --GS->Signals; return; }
+            GS->SoundBell(I);
             GS->OnTide();
             GS->ForceNetUpdate();
             return;
@@ -1038,6 +1122,7 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
         if (Tide::Decide(Slot, GS->Shards, FVector::Dist(GetActorLocation(), {4000, 0, 100}), GS->Verdict))
         {
             if(!GS->Persist()){ GS->Verdict=0; return; }
+            if(GS->Verdict==1) GS->SoundBell(3);
             GS->OnTide();
             GS->ForceNetUpdate();
         }
@@ -1530,7 +1615,12 @@ void ABellHUD::DrawHUD()
         Rect(Back,W/2-138,H-173,276,24);
         Center(TEXT("5   Blades     6   Grove     7   Mist     8   Void"),TextIvory,W/2,H-169);
     }
-    if(!P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
+    const bool Available=P->Health && !P->FocusUnit && !P->Settings;
+    const bool Speaking=Available && GetWorld()->GetTimeSeconds()<P->SaidUntil;
+    const int32 Speaker=Available && !Speaking?GS->FindResident(P):INDEX_NONE;
+    if(Speaking) Clue=P->ResidentLine;
+    else if(Speaker!=INDEX_NONE) Clue=FString::Printf(TEXT("G    Speak to %s"),Neighbours[Speaker].Name);
+    if(Speaking || Speaker!=INDEX_NONE || !P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
         float TW,TH;
         GetTextSize(Clue,TW,TH,Face);
         Rect(Back,(W-TW)/2-12,H-208,TW+24,TH+12);

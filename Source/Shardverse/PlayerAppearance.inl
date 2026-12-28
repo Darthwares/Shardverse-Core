@@ -17,9 +17,9 @@ static void SetBellwaterHumanHidden(ATidekeeper* Pawn, bool bHidden)
             Child->SetActorHiddenInGame(bHidden);
 }
 
-static bool TryBellwaterHuman(ATidekeeper* Pawn, UClass* Locomotion)
+static bool TryBellwaterHuman(ATidekeeper* Pawn)
 {
-    if (!Pawn || !Locomotion || Pawn->bWisp || Pawn->GetNetMode()==NM_DedicatedServer)
+    if (!Pawn || Pawn->bWisp || Pawn->GetNetMode()==NM_DedicatedServer)
         return false;
     // The hidden pose driver must refresh its bones. Limit that cost to the
     // local hero. Proxies, spectators and dedicated servers retain their setup.
@@ -83,11 +83,26 @@ static bool TryBellwaterHuman(ATidekeeper* Pawn, UClass* Locomotion)
         return Reject(TEXT("body origin must match the animation driver"));
 
     auto* Mesh=Body->GetSkeletalMeshAsset();
+    // Never mark two skeletons compatible to force an animation to play.
+    // All three assets must be baked against this particular body.
+    constexpr auto Graph=TEXT("/Game/BellwaterLocal/NeraMotion/Nera_ABP_Unarmed");
+    if(!FPackageName::DoesPackageExist(Graph)) return Reject(TEXT("missing Nera locomotion"));
+    auto* Locomotion=LoadClass<UAnimInstance>(nullptr,
+        TEXT("/Game/BellwaterLocal/NeraMotion/Nera_ABP_Unarmed.Nera_ABP_Unarmed_C"));
+    if(!Locomotion) return Reject(TEXT("invalid Nera animation blueprint"));
     const auto* Interface=IAnimClassInterface::GetFromClass(Locomotion);
     auto* Source=Interface ? Interface->GetTargetSkeleton() : nullptr;
-    if (!Mesh || !Source || !Mesh->GetSkeleton() || !Mesh->GetSkeleton()->IsCompatibleForRuntime(Source) ||
+    if (!Mesh || !Source || Mesh->GetSkeleton()!=Source ||
         !Source->IsCompatibleMesh(Mesh,false))
-        return Reject(TEXT("requires reviewed template skeleton compatibility or offline retargeting"));
+        return Reject(TEXT("retarget locomotion to this body"));
+    UAnimSequence* Attacks[2]{};
+    for(int I=0;I<2;++I){
+        const FString Path=FString::Printf(TEXT("/Game/BellwaterLocal/NeraMotion/Strike%d"),I+1);
+        if(!FPackageName::DoesPackageExist(Path)) return Reject(TEXT("missing Nera strike"));
+        Attacks[I]=LoadObject<UAnimSequence>(nullptr,*Path);
+        if(!Attacks[I] || Attacks[I]->GetSkeleton()!=Source || Attacks[I]->GetPlayLength()<=0.)
+            return Reject(TEXT("retarget strikes to this body"));
+    }
     for (FName Bone : {FName(TEXT("pelvis")),FName(TEXT("spine_01")),FName(TEXT("head")),
                       FName(TEXT("hand_l")),FName(TEXT("hand_r")),FName(TEXT("foot_l")),FName(TEXT("foot_r"))})
         if (Body->GetBoneIndex(Bone)==INDEX_NONE) return Reject(TEXT("incomplete locomotion skeleton"));
@@ -103,6 +118,7 @@ static bool TryBellwaterHuman(ATidekeeper* Pawn, UClass* Locomotion)
         Driver->SetSkeletalMesh(nullptr);
         return Reject(TEXT("animation initialization"));
     }
+    for(int I=0;I<2;++I) Pawn->Melee[I]=Attacks[I];
     Driver->SetVisibility(false,false);
     Driver->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     Body->SetLeaderPoseComponent(Driver);
