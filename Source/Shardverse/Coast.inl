@@ -4,6 +4,7 @@
 #include "Brinefold.inl"
 #include "Ferry.inl"
 #include "Fold.inl"
+#include "Needle.inl"
 
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
@@ -16,6 +17,7 @@ void DressCoast(AActor* Land)
     Brinefold::Posts(Land);
     Ferry::Build(Land);
     Fold::Build(Land);
+    Needle::Posts(Land);
     Thresholds::YardCollision(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);

@@ -26,9 +26,50 @@ let checkWax = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "
 let fish = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "fish"
 let book = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "register"
 let desk = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "desk"
-guard CommandLine.arguments.count == 3 || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
+let needle = CommandLine.arguments.count == 6 && CommandLine.arguments[5] == "needle"
+guard CommandLine.arguments.count == 3 || needle || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
 let before = readFrame(CommandLine.arguments[1])
 let after = readFrame(CommandLine.arguments[2])
+if needle {
+    let north = readFrame(CommandLine.arguments[4])
+    // The distant ridges and sea are blue-grey. A foreground flower can fill this view.
+    var clear = 0
+    for y in stride(from: 220, to: 430, by: 3) {
+        for x in stride(from: 420, to: 1120, by: 3) {
+            let i = 4*(1440*y+x)
+            if north[i] < north[i+1] && north[i+1] <= north[i+2] && north[i+2] > 60 { clear += 1 }
+        }
+    }
+    print("Northern sightline", clear)
+    guard clear > 14000 else { fatalError("Foreground obscures the northern sound") }
+    let arch = readFrame(CommandLine.arguments[3])
+    func blue(_ x: Int, _ y: Int) -> Int {
+        var total = 0
+        for row in y-8...y+8 {
+            for col in x-8...x+8 { total += Int(arch[4*(1440*row+col)+2]) }
+        }
+        return total / 289
+    }
+    for x in [680,720] {
+        for y in [310,340] {
+            let gap = blue(x,y) - max(blue(x,220),blue(560,y),blue(880,y))
+            print("Arch contrast", gap)
+            guard gap > 8 else { fatalError("Needle opening obscured") }
+        }
+    }
+    for centre in [269,1170] {
+        var lit = 0
+        for y in 110..<200 {
+            for x in centre-50..<centre+50 {
+                let i = 4*(1440*y+x)
+                if after[i] > 185 && Int(after[i])-Int(before[i]) > 95 && after[i+1] > 120 { lit += 1 }
+            }
+        }
+        print("Needle lamp pixels", lit)
+        guard lit > 1200 else { fatalError("Missing lamp response") }
+    }
+    exit(0)
+}
 if desk {
     // The model close-up uses the same framing before and after the beacon.
     // Check for ink in the middle of the left page, away from its illuminated border.

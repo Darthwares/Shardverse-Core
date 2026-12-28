@@ -51,4 +51,5 @@
     if(Cloth[0] && Cloth[1])
         UE_LOG(LogTemp,Display,TEXT("Brinefold wedding cloths %d indigo %d madder"),
             Batches.FindChecked(Cloth[0]).Num(),Batches.FindChecked(Cloth[1]).Num());
+    #include "NeedleFlags.inl"
 }

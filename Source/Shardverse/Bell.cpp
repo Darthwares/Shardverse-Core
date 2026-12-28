@@ -162,12 +162,28 @@ void Village(UWorld *W,ATideState* State)
             Shape(Land,TEXT("Cylinder"),{-740.+1520*K,S*635,166},{56,56,380},Clay,true)->SetVisibility(false);
     if(W->GetNetMode()!=NM_DedicatedServer)
     {
-        auto* Ocean=Shape(Land,TEXT("Plane"),{0,0,-215},{490000,490000,1},{.015,.115,.153});
-        const TCHAR* Waves=TEXT("/Game/FC_Coastal_Landscape/Ocean/Materials/MI_Ocean");
-        if(FPackageName::DoesPackageExist(Waves))
-            Ocean->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,Waves));
+        // One continuous wind field beyond the inlet. Let the shared fog hide
+        // the outer edge. Offshore rocks never participate in movement or saves.
+        auto* Ocean=Shape(Land,TEXT("Plane"),{0,0,-215},{4800000,4800000,1},{.015,.115,.153});
+        auto* Water=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Bellwater/Sound/M_Sound"));
+        if(Water) Ocean->SetMaterial(0,Water);
         Ocean->SetCastShadow(false);
-        Shape(Land,TEXT("Plane"),{0,0,-250},{490000,490000,1},{.014,.14,.175})->SetCastShadow(false);
+        auto* Islands=NewObject<UStaticMeshComponent>(Land);
+        Islands->SetupAttachment(Base);
+        Islands->SetMobility(EComponentMobility::Static);
+        Islands->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Bellwater/Sound/Skerries/StaticMeshes/Skerries")));
+        Islands->SetCanEverAffectNavigation(false);
+        Islands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Islands->SetCastShadow(false);
+        Islands->SetAffectDistanceFieldLighting(false);
+        Islands->RegisterComponent();
+        auto* Rock=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Bellwater/Sound/M_Skerries"));
+        if(Water && Ocean->IsRegistered() && Ocean->GetMaterial(0)==Water && Islands->IsRegistered() &&
+           Islands->GetStaticMesh() && Rock && Islands->GetMaterial(0)==Rock){
+            UE_LOG(LogTemp,Display,TEXT("Outer sound and skerries visible to client"));
+        }else{
+            UE_LOG(LogTemp,Error,TEXT("Missing outer sound material or mesh"));
+        }
     }
     // A fixed landing spans the slope to the first disappearing stone.
     Box({2000, 0, 1}, {7100, 620, 2}, {.62, .48, .31}, true);
@@ -218,8 +234,8 @@ void ATideState::UpdateSky()
     Sky->GetLightComponent()->SetLightColor(FMath::Lerp(Blue,FMath::Lerp(FLinearColor::White,FLinearColor(.54,.71,.86),Cloud),Day));
     const FLinearColor Haze=FMath::Lerp(FLinearColor(.019,.036,.091),FLinearColor(.45,.66,.78),Day)*(.95-.67*Cloud);
     // Keep squalls visible above the coast as the road climbs past 250 m.
-    Fog->GetComponent()->SetFogHeightFalloff(.20f-.19f*Cloud);
-    Fog->GetComponent()->SetFogDensity(.011+.127*Cloud+.063*C.Mist);
+    Fog->GetComponent()->SetFogHeightFalloff(.032f-.022f*Cloud);
+    Fog->GetComponent()->SetFogDensity(.014+.124*Cloud+.063*C.Mist);
     const float Wet=Coast::Ease(.07,.91,Cloud);
     if(Soil) Soil->SetScalarParameterValue(TEXT("RainWetness"),Wet);
     if(WetLane) WetLane->SetScalarParameterValue(TEXT("RainWetness"),Wet);
@@ -910,7 +926,7 @@ void ATidekeeper::Controls()
             if(S->Signals==Expected && S->SignalFires.Num()==3){
                 for(int I=0;I<3;++I)
                     if(S->SignalFires[I]->IsHidden()!=(I>=Expected)) return;
-                if(!CheckVowLamps(S,Expected>0) || !Fold::CheckLamp(S,Expected>=2)) return;
+                if(!CheckVowLamps(S,Expected>0) || !Fold::CheckLamp(S,Expected>=2) || !Needle::Check(S,Expected>=3)) return;
                 UE_LOG(LogTemp,Display,TEXT("Observed %d signal lights with four Brinefold lamps"),Expected);
                 SurveyStep=-1;
             }
@@ -1035,7 +1051,8 @@ void ATidekeeper::Controls()
         const bool bFerry=FParse::Param(FCommandLine::Get(),TEXT("BellFerrySurvey"));
         const bool bMend=FParse::Param(FCommandLine::Get(),TEXT("BellMendSurvey"));
         const bool bBook=FParse::Param(FCommandLine::Get(),TEXT("BellRegisterSurvey"));
-        if(bBook || bMend || bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+        const bool bCoast=FParse::Param(FCommandLine::Get(),TEXT("BellCoastSurvey"));
+        if(bCoast || bBook || bMend || bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
             struct FSlopeView {
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
@@ -1105,7 +1122,19 @@ void ATidekeeper::Controls()
                 {TEXT("Cold lens"),-1173,Row-.15,-49,90,14,0},
                 {TEXT("Before the bell"),-1170.7,Row+.1,-12,90,14,0}
             };
-            const auto Views=bBook?MakeConstArrayView(Pages):bMend?MakeConstArrayView(Catch):bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
+            const FSlopeView CoastViews[]={
+                {TEXT("Fold west"),-1204,Row+19,-8,145,14,2},
+                {TEXT("Fold north"),-1170,Row+22,-8,92,14,2},
+                {TEXT("Salt cliffs"),-1352,815,-6,169,8,2},
+                {TEXT("High pass"),-1510,273,-5,198,14,2},
+                {TEXT("Thread"),-1204,Row+19,-8,145,19.5,3},
+                {TEXT("Storm front"),-1204,Row+19,-8,145,11,2},
+                {TEXT("North reach"),-176,1650,-4,87,14,2},
+                {TEXT("East channel"),1024,470,-5,-15,8,2},
+                {TEXT("First Quay"),100,0,-14,1,14,2},
+                {TEXT("Unanswered"),-1204,Row+19,-8,145,19.5,2}
+            };
+            const auto Views=bCoast?MakeConstArrayView(CoastViews):bBook?MakeConstArrayView(Pages):bMend?MakeConstArrayView(Catch):bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
             const int Scene=SurveyStep/2;
             if(Scene>=Views.Num()){ PC->ConsoleCommand(TEXT("quit")); return; }
             const auto& View=Views[Scene];
@@ -1118,7 +1147,7 @@ void ATidekeeper::Controls()
                 const double Settle=Scene==0?18.:5.;
                 S->ClockOrigin=2880.+(View.Hour-8.)*120.-Now-Settle;
                 S->UpdateSky();
-                const FVector Feet(View.X,View.Y,SettlementGround(View.X,View.Y)+1.6);
+                const FVector Feet(View.X,View.Y,(bCoast && Scene==8?0.:SettlementGround(View.X,View.Y))+1.6);
                 SetActorLocation(Feet*100.,false,nullptr,ETeleportType::TeleportPhysics);
                 PC->SetControlRotation(FRotator(View.Pitch,View.Yaw,0));
                 if(bBook && (Scene==8 || Scene==9)){
@@ -1134,6 +1163,9 @@ void ATidekeeper::Controls()
                 NextTest=Now+Settle;
             }else{
                 const auto Climate=Coast::Climate(S->ClockOrigin+Now);
+                if(bCoast && (!Needle::Check(S,View.Signals==3) ||
+                   FVector::Dist2D(GetActorLocation(),FVector(View.X*100,View.Y*100,0))>90.))
+                    UE_LOG(LogTemp,Error,TEXT("Coast survey missed viewpoint %d"),Scene);
                 if(bBook){
                     const auto* Hud=Cast<ABellHUD>(PC->GetHUD());
                     if(Scene==2 || Scene==7 || Scene==10) Fold::Handle(this,true,false,false,false,false);
@@ -1160,7 +1192,7 @@ void ATidekeeper::Controls()
                 if(bYard && !CheckVowLamps(S,View.Signals>0))
                     UE_LOG(LogTemp,Error,TEXT("Brinefold lamp state failed"));
                 UE_LOG(LogTemp,Display,TEXT("%s survey %d %s at %s hour %.2f storm %.2f grounded %d"),
-                    bBook?TEXT("Register"):bMend?TEXT("Mending"):bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
+                    bCoast?TEXT("Coast"):bBook?TEXT("Register"):bMend?TEXT("Mending"):bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
                     Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
                     GetCharacterMovement()->IsMovingOnGround());
                 FScreenshotRequest::RequestScreenshot(true);
@@ -2050,6 +2082,11 @@ void ABellHUD::DrawHUD()
         Clue=GS->Names==2?TEXT("All fifteen floats are lit. On the last one, a small handprint in the soot."):
             GS->Names==1?TEXT("Nera's knot is still here. Take her name back to the bell."):
             TEXT("Fifteen knots, fourteen lights. Someone cut the glass from the last cord.");
+    }
+    if(FVector::Dist2D(Here,Needle::Centre())<1250){
+        Place=TEXT("The Needle");
+        Clue=GS->Signals==3?TEXT("Two lights for one boat. Vey always left the second wick for Lysa."):
+            TEXT("Look between the standards. The net makers call that arch the eye of the Needle.");
     }
     if(FVector::Dist2D(Here,Fold::Desk())<680 && GS->Signals==1)
         Clue=TEXT("The fifteenth entry bears Tomas's seal. He keeps the beacon east of the graves.");

@@ -7,6 +7,8 @@
         return X*X+Y*Y>6400. && Coast::Trail(X,Y)>Margin && !InVillage(X,Y);
     };
     auto PlaceWild=[&](FSet* Set,double X,double Y,double H,double Size,double Sink,double Angle){
+        // Keep the two standards and the camera path clear without changing the random stream.
+        if(FVector::DistSquared2D(FVector(X*100,Y*100,0),Needle::Centre())<1800.*1800.) return;
         if(!Set) return;
         const auto Bounds=Set->GetStaticMesh()->GetBounds();
         const double Scale=Size*50./FMath::Max(1.,double(Bounds.BoxExtent.Z));

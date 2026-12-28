@@ -214,3 +214,19 @@ Run `Tests/SlopeSurvey.command register` at 1440 × 900 after building. Repeat i
 The first review exposed a missing Nanite material flag on both the book and the older ferry. The import scripts now request the Nanite usage flag. The second pass exposed an empty physical page under the reader overlay. The image gate compares the matched cold and warm lens views and counts ink strokes on the physical left page. On the M4 Pro Balanced rerun it measured 2,065 dark ink pixels before lighting and 1,216 after. The preceding blank-page pair measured zero in both views. This is a fixed-camera regression test. It cannot grade the quality of the illustration.
 
 The dedicated light journey passed all three beacon transitions, late arrivals and host restores with the lens registration check. A subsequent test revision also checks nonzero intensity and radius in the survey. The clean export passed the approach, counter and all 9,374 road samples. The desktop used the preview font because Expressway was absent. No foreground frame-time or final character approval is implied.
+
+### The Needle and the outer sound
+
+Run `Tests/SlopeSurvey.command coast` in Balanced, then use `SHARD_QUALITY=economy Tests/SlopeSurvey.command coast` in a clean export. Inspect all ten captures, especially the far end of the channel, the seaward view from the register, the exposed high road, the quay and the squall. The arch should fade from sight in heavy weather. The survey sets time and beacon state directly. The separate `Tests/Journey.command lights` exercises replication, late arrival and restart.
+
+At 1440 × 900 the image check samples the opening against stone on three sides and looks for two independent warm lamp responses in the paired dusk views. The northern view also checks for unobstructed blue-grey terrain and sea. A flowering shrub in the original Economy run left only 11,491 of 16,380 samples clear. After trimming the windbreak the Economy rerun measured 16,289 clear samples and the pair of lamp responses measured 3,695 and 3,690 pixels. The threshold for the view is 14,000. Review these regions when moving a camera or changing the grade.
+
+The local multiplayer run passed all three signal changes, each late guest and the final host restore. The clean dedicated build passed 9,374 road samples without registering the offshore display. These runs establish scene and gameplay behavior. They do not measure foreground frame pacing.
+
+### MetaHuman reference motion
+
+Run [NeraIdentity.py](../Tests/NeraIdentity.py) in a disposable, built Bellwater checkout with template animations provisioned. Supply `-ExecutePythonScript=<absolute path to Tests/NeraIdentity.py> -EnablePlugins=MetaHumanCharacter,IKRig,PythonScriptPlugin,EditorScriptingUtilities -nullrhi -unattended` to the editor. Check the log for the final pass line and review warnings even if the process returns success. The test writes to a unique local review directory and leaves the production Nera assets unchanged.
+
+UE 5.9 retargeted the animation graph and 22 clips to the plugin's SKM_Body identity template. The test checked 13 poses per clip, subtracting pelvis travel so a static body moving across the ground cannot pass the stride check. Right hand excursion measured 116.4 cm and 89.5 cm in the two template attacks. The automatic mapper warned that the optional ik_hand_gun pin has no target. Bellwater attaches its swords directly to hand_l and hand_r. Keep this warning open for any weapon that uses IK helpers. Curves were absent in some source sequences.
+
+This run used the reference skeleton without a rendered character. Repeat on the actual assembled body and inspect gait, planted feet, grip, cloth, hair, facial motion and frame time before enabling Nera. The separate Creator Core Data installation is still missing on this Mac.

@@ -13,8 +13,10 @@
                 double A=Beds.FRandRange(0,2*PI), D=Beds.FRandRange(.55,3.6);
                 const auto P=Fold::Ground(T.X+D*FMath::Cos(A),T.Y+.63*D*FMath::Sin(A));
                 if(Coast::RoadCoverage(P.X*.01,P.Y*.01)>.015) continue;
+                // Keep the windbreak undergrowth below the camera on the steep seaward bank.
+                const double Size=Beds.FRandRange(.46,.94);
                 Plant(I%7==0?Bush:I%3==0?Fern:Grass,P-FVector(0,0,6),
-                    Beds.FRandRange(.46,.94)*(I%7 && I%3?4.:1.));
+                    Size*(I%7==0?.30:I%3?4.:1.));
             }
         }
         // Leave gaps at both ends of the path for walking between rows.

@@ -109,3 +109,7 @@ Follow the salt road west from the fork to Tomas. Walk downhill to the roofed wr
 Read the entry once before lighting the beacon with Tomas and once after. Watch the small lamp on the desk. On the reverse, Siv’s rubbing picks up a message about the way home. The route in that message depends on which shore you saved.
 
 Reading is optional and local. Friends can turn pages independently. The book never pauses a shared game. The clerk’s correction and the letter follow the host’s saved beacon and shore choices. The register adds no inventory item or save field.
+
+## The Needle
+
+From the marriage register at Widow’s Fold, head west toward the two cloth standards above the shore. Stand between them and look out to sea on a clear afternoon. The arch gives the net makers their name for this place. Come back at dusk after the third beacon. The two lights recall Vey and Lysa, and the inscription changes. The arch is a distant landmark. The path ends at the overlook, and there is no crossing to the islands.
