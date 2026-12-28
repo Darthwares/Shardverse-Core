@@ -8,7 +8,10 @@ if(FParse::Param(FCommandLine::Get(),TEXT("BellWatchWalk")) && FParse::Param(FCo
         {TEXT("Curtain"),264,-118,0,9}, {TEXT("Return"),264,80,-6,9},
         {TEXT("Ansel"),261.3,-149,-7,8.+34.55/120.,-1166.45},
         {TEXT("Walkway"),262,9,-9,9,-1166.45},
-        {TEXT("Corner"),262,90,-6,9}, {TEXT("North"),298,90,-6,11}};
+        {TEXT("Corner"),262,90,-6,9}, {TEXT("North"),298,90,-6,11},
+        // Step off the road and watch one second of the same wind front.
+        {TEXT("Mill"),298,-79,6,9,-1165.5},
+        {TEXT("Bearing"),298,-79,6,9.+1./120.,-1165.5}};
     if(!SurveyStep){
         S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=2; S->OnTide();
         SetActorLocation(OrchardArt::Foot(-1160,Stops[0].Y)+FVector(0,0,145),false,nullptr,ETeleportType::TeleportPhysics);
@@ -60,6 +63,9 @@ if(FParse::Param(FCommandLine::Get(),TEXT("BellWatchWalk")) && FParse::Param(FCo
     }
     if(S->Signals!=(I<3?2:3) || !Needle::Check(S,I>=3))
         UE_LOG(LogTemp,Error,TEXT("Watch signal mismatch %d at stop %d"),S->Signals,I);
+    if(!S->SignalSails || !S->SignalSails->GetStaticMesh()){
+        UE_LOG(LogTemp,Error,TEXT("Missing signal mill"));
+    }else UE_LOG(LogTemp,Display,TEXT("Mill phase %d %.2f"),I,S->SignalSails->GetRelativeRotation().Roll);
     const auto Sky=Coast::Climate(S->ClockOrigin+S->GetServerWorldTimeSeconds());
     UE_LOG(LogTemp,Display,TEXT("Watch survey %d %s at %s hour %.2f storm %.2f grounded %d"),
            I,Stop.Name,*P.ToString(),Sky.Hour,Sky.Storm,int(GetCharacterMovement()->IsMovingOnGround()));

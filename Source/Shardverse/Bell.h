@@ -121,6 +121,7 @@ class ATideState : public AGameStateBase
     int32 FindResident(const ATidekeeper* Visitor) const;
     void StartWatch(AActor* Streets);
     void UpdateWatch();
+    UPROPERTY() TObjectPtr<class UStaticMeshComponent> SignalSails;
     UFUNCTION(NetMulticast, Unreliable) void SoundBell(int32 Site);
     void UpdateSky();
     UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Rain;

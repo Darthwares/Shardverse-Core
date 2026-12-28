@@ -1,6 +1,6 @@
 // Settlement coordinates use metres. Rendered and dedicated builds use the same plots.
 const FVector Outposts[]={{-1160,Coast::Ridge(-1160),0},{Coast::Strand(1160),1160,0},{-1160,Coast::Fork(-1160),0}};
-enum class EEntry { None, House, Mill, Passage };
+enum class EEntry { None, House, Mill, Passage, Signal };
 struct FCoastalPlot
 {
     int32 Site;
@@ -10,9 +10,9 @@ struct FCoastalPlot
     EEntry Entrance=EEntry::None;
 };
 constexpr FCoastalPlot Plots[]={
-    // High Watch. The long curtain joins the bell tower to a stripped signal mill.
+    // High Watch. The long curtain joins the bell tower to a working signal mill.
     {0,-16,-14,0,7,7,12,TEXT("House_Tower"),TEXT("bell_tower")},
-    {0,6,-15,0,6,6,17,TEXT("WindMill_SM_WindMill"),TEXT("bell_tower")},
+    {0,6,-15,0,6,6,17,nullptr,nullptr,EEntry::Signal},
     {0,-10,-15,90,2,6,5,TEXT("Castle_Wall"),nullptr},
     {0,-4,-15,90,2,6,5,TEXT("Castle_Wall"),nullptr},
     {0,1,-15,90,2,4,5,TEXT("Castle_Wall"),nullptr},
@@ -49,7 +49,7 @@ double SettlementGround(double X,double Y)
 
 #include "Thresholds.inl"
 
-void BuildOutposts(AActor* Land,Thresholds::FStones& Steps)
+void BuildOutposts(AActor* Land,Thresholds::FStones& Steps,ATideState* State)
 {
     const bool Render=Land->GetNetMode()!=NM_DedicatedServer;
     UInstancedStaticMeshComponent* Stonework=nullptr;
@@ -113,7 +113,7 @@ void BuildOutposts(AActor* Land,Thresholds::FStones& Steps)
             View->SetRelativeTransform(FTransform(Rotation,Foot*100.-Rotation.RotateVector(Pivot*Scale),Scale));
             View->RegisterComponent();
         };
-        if(Plot.Entrance!=EEntry::None) Steps.Build(Plot,Centre,Floor,Bottom);
+        if(Plot.Entrance!=EEntry::None && Plot.Entrance!=EEntry::Signal) Steps.Build(Plot,Centre,Floor,Bottom);
         if(Plot.Entrance==EEntry::Passage){
             // Leave a clear through route between the salt workshops.
             for(double Side:{-1.,1.}){
@@ -138,6 +138,26 @@ void BuildOutposts(AActor* Land,Thresholds::FStones& Steps)
         };
         Masonry({0,0,(Floor+Bottom)*.5},{Size.X*.965,Size.Y*.965,Floor-Bottom});
         Masonry({0,0,Floor-.10},{Size.X+.08,Size.Y+.08,.2});
+        if(Plot.Entrance==EEntry::Signal){
+            // Keep the established six metre footprint. Only the bearing moves.
+            Masonry({0,0,Floor+3.85},{6,6,7.7});
+            Masonry({0,4.56,Floor+10.},{.45,.47,.45});
+            auto Part=[&](const TCHAR* Name,FVector Offset,bool Moving){
+                auto* View=NewObject<UStaticMeshComponent>(Land);
+                View->SetupAttachment(Land->GetRootComponent());
+                View->SetMobility(Moving?EComponentMobility::Movable:EComponentMobility::Static);
+                View->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                View->SetCanEverAffectNavigation(false);
+                View->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,Name));
+                View->SetCullDistance(82000.f);
+                View->SetRelativeLocationAndRotation((Centre+Offset)*100.,FRotator(0,90,Moving?37.:0.));
+                View->RegisterComponent();
+                return View;
+            };
+            Part(TEXT("/Game/Bellwater/Watch/SignalHouse/StaticMeshes/SignalHouse"),{0,0,Floor},false);
+            State->SignalSails=Part(TEXT("/Game/Bellwater/Watch/SignalSails/StaticMeshes/SignalSails"),{0,4.78,Floor+10.},true);
+            continue;
+        }
         UStaticMesh* Mesh=nullptr;
         if(Plot.Local){
             FString Path=FString::Printf(TEXT("/Game/StylizedProvencal/Meshes/SM_%s"),Plot.Local);

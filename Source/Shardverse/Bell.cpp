@@ -154,7 +154,7 @@ void Village(UWorld *W,ATideState* State)
         Terrain->SetCollisionProfileName(TEXT("BlockAll"));
         Terrain->RegisterComponent();
     }
-    DressCoast(Land);
+    DressCoast(Land,State);
     if(W->GetNetMode()!=NM_DedicatedServer) Understory::Start(Land,Economy);
     Market(Land);
     for(double S:{-1.,1.})

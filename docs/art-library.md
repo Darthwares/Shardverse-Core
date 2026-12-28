@@ -243,3 +243,11 @@ The default package uses the template body. After the assembled actor, outfit, d
 * BellwaterLocal/NeraMotion contains Nera_ABP_Unarmed, Strike1, Strike2 and the generated animation dependencies.
 
 Run `python3 Tests/StageNera.py` and `./Tools/PackageMac.command nera`. Staging rejects links and incomplete root sets. The script enables the exact actor in its isolated config, then runs the cooked High Watch survey with `BELLWATER_REQUIRE_NERA=1`. A fallback fails that check. Inspect all ten views, especially the hands on both blades, hair at distance and feet on stairs. Repeat as listen host and joining guest, including death and revival. A successful activation log proves neither facial acting nor performance. Keep this build private.
+
+### High Watch signal mill
+
+The eastern landmark is a six-metre stone mill with an inspection gallery, a glazed lantern room and four sails. The village uses the same structure with and without optional packs. Each panel bows out from its battens. Its red outer seam helps the eye follow the sail through a turn. The small pennant marks the roof peak against the ridge.
+
+Generate both original meshes with [SignalMill.mjs](../Tools/SignalMill.mjs) and @gltf-transform/core 4.5.1. Run Node with working directory /tmp/BellwaterMill. Import using [SignalMill.py](../Tools/SignalMill.py) in the Unreal Editor after the skep material exists. The source has no embedded material. The importer assigns the shared cedar, brass and woven cloth atlas to both meshes. The static house uses Nanite. The rotating wheel uses 2,303 conventional triangles and has its pivot on the axle.
+
+The gallery and wheel sit above the six-metre server footprint. The nearest standard was moved east to clear the sweep. The world clock sets the wheel angle, including a gust cycle aligned with the primary storm fronts. Clients evaluate it while near High Watch. The dedicated server has no sail component, animation tick or moving collision. Keep the shaft position, pitch of the eaves and swept clearance together when changing the mill.

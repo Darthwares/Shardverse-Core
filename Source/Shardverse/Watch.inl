@@ -66,6 +66,13 @@ void ATideState::UpdateWatch()
     if(!PC || !PC->PlayerCameraManager) return;
     const FVector Camera=PC->PlayerCameraManager->GetCameraLocation();
     const double Time=ClockOrigin+GetServerWorldTimeSeconds();
+    // Integrate the prevailing four weather fronts analytically. Re-entering
+    // the valley or joining late needs no simulation or rotor replication.
+    if(SignalSails && FVector::DistSquared(Camera,SignalSails->GetComponentLocation())<82500.*82500.){
+        constexpr double Omega=2.*UE_DOUBLE_PI/720.;
+        const double Angle=37.+18.*Time-8./Omega*FMath::Cos(Omega*Time-1.5);
+        SignalSails->SetRelativeRotation(FRotator(0,90,FMath::Fmod(Angle,360.)));
+    }
     for(int I=0;I<Residents.Num();++I){
         auto* Body=Residents[I].Get();
         auto* Lamp=HandLights[I].Get();

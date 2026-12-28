@@ -307,3 +307,11 @@ The private Nera cook refused missing inputs. Three staging tests covered the ru
 The launcher smoke test added isolated user and log paths plus BellTestWorld to the command. The game loaded Reach and applied the 45 FPS cap. This is a setting, not a throughput measurement. The Mac audio device reported a sample rate query warning before the mixer started. Listening quality remains unchecked.
 
 Run the packaged tests sequentially. When the launcher, network and graphics checks overlapped, one guest logged UGameEngine::HandleExitCommand and exited before the first verdict. The cause remains undetermined. Both branches passed on the final app when the journey ran alone.
+
+### Signal mill
+
+Run `Tests/SlopeSurvey.command watch` with the editor and a standalone Development package. Twelve stops now include the original view directly up the road, then a turn back from the flower verge after the squall. The final two images share a camera position and sample one second of mill time. Compare the red seams, shaft, shadow, roof clearance and doorway. The checker compares all twelve angles against world time and rejects a missing rotor or a stalled wheel. Run `Tests/Journey.command clearance` on the editor server to check the route independently.
+
+The local editor on the 24 GB M4 Pro passed all twelve views and 9,374 road probes. The last pair measured −68.62° and −52.87°. In the closer straight approach the beacon overlaps the door and the frame cuts off the high sails. The wider verge view separates the door from the beacon and includes the full wheel. The windmill remains a closed exterior. Foreground GPU cost and simultaneous remote client playback remain unverified.
+
+The local standalone Balanced build also passed the twelve-stop route, including the paired wheel angles and the fifteen-light check.

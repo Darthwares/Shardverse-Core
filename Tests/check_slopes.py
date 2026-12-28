@@ -89,15 +89,26 @@ if walk:
         print("Passage", image)
     sys.exit(0)
 if watch_walk:
-    places = ["Pass", "Houses", "Sen", "Answer", "Curtain", "Return", "Ansel", "Walkway", "Corner", "North"]
-    hours = [9, 9, 19.5, 19.5, 9, 9, 8.29, 9, 9, 11]
+    places = ["Pass", "Houses", "Sen", "Answer", "Curtain", "Return", "Ansel", "Walkway", "Corner", "North", "Mill", "Bearing"]
+    hours = [9, 9, 19.5, 19.5, 9, 9, 8+34.55/120, 9, 9, 11, 9, 9+1/120]
+    phases = re.findall(r"Mill phase (\d+) ([-\d.]+)", data)
+    if [int(index) for index, _ in phases] != list(range(len(places))):
+        sys.exit("Missing signal mill observations")
+    # Stops repeat the same hours across different locations. A returning
+    # player should see the same angle regardless of frames spent in range.
+    for (_, roll), hour in zip(phases, hours):
+        seconds = (hour - 8) * 120
+        omega = math.tau / 720
+        expected = 37 + 18 * seconds - 8 / omega * math.cos(omega * seconds - 1.5)
+        if abs(math.remainder(float(roll) - expected, 360)) > 6:
+            sys.exit(f"Signal mill out of phase at {hour} h")
     route = re.findall(r"Watch survey .*? at X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)", data)
-    if len(route) != len(places) or route[2]!=route[3] or route[4]!=route[5]:
+    if len(route) != len(places) or route[2]!=route[3] or route[4]!=route[5] or route[10]!=route[11]:
         sys.exit("Watch route incomplete or paired views drifted")
     if re.findall(r"Watch greeting (\d \d) Ansel", data) != ["1 2", "2 3", "1 3"]:
         sys.exit("Watch encounter missing")
-    for i, ((x,y,z),target) in enumerate(zip(route, [334,291,270.3,270.3,264,264,261.3,262,262,298])):
-        if abs(float(y)-100*target)>115 or abs(float(x)+(116645 if i in (6,7) else 116000))>120:
+    for i, ((x,y,z),target) in enumerate(zip(route, [334,291,270.3,270.3,264,264,261.3,262,262,298,298,298])):
+        if abs(float(y)-100*target)>115 or abs(float(x)+(116645 if i in (6,7) else 116550 if i>=10 else 116000))>120:
             sys.exit("Watch route missed " + str(target))
 elif orchard:
     places = ["Fork", "First pair", "Mid-climb", "Dark glass", "Memorial"]

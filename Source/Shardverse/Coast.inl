@@ -16,10 +16,10 @@ FVector WatchRail(int Span){
 }
 
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
-void DressCoast(AActor* Land)
+void DressCoast(AActor* Land,ATideState* State)
 {
     Thresholds::FStones Fronts(Land);
-    BuildOutposts(Land,Fronts);
+    BuildOutposts(Land,Fronts,State);
     WesternCollision(Land);
     TArray<FBox> WatchShelves;
     BuildOutcrops(Land,WatchShelves);
@@ -323,7 +323,7 @@ void DressCoast(AActor* Land)
             Batches.FindChecked(Rails).Emplace(FRotator(0,90,0),WatchRail(Span),FVector::OneVector);
     }else UE_LOG(LogTemp,Error,TEXT("Missing High Watch name rails"));
     // High Watch. Raised tide marks and broken standards face the road.
-    for(double X:{-13.,9.}){
+    for(double X:{-13.,13.5}){
         Lantern(0,X,-9.4,262);
         FVector Mast=Ground(0,X,-10.,-.25);
         Put(1,Mast+FVector(0,0,328),{18,18,656},Oak);
