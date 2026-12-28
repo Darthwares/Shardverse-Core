@@ -76,5 +76,19 @@
         UE_LOG(LogTemp,Display,TEXT("Reach heath %d groves %d shrubs %d orchard bushes %d stones %s"),
             Groves,Regional,Batches.FindChecked(Heath).Num()-Regional,Batches.FindChecked(Stone).Num()-Start,
             *Heath->GetStaticMesh()->GetName());
+        // Young trees and low stones break up the view across the road
+        // from the hives. Retain the open dip between the two groves.
+        for(auto Foot:{FVector(-34,1107,7),FVector(-29,1105,4),FVector(-20,1113,9),
+                       FVector(-14,1115,6),FVector(-24,1137,5),FVector(-19,1140,8)}){
+            if(Coast::Trail(Foot.X,Foot.Y)<9.) continue;
+            PlaceWild(Foot.Z>6.?OakTree:Elm,Foot.X,Foot.Y,SettlementGround(Foot.X,Foot.Y),
+                      Foot.Z,.32,Range(0,360));
+            for(int J=0;J<17;++J){
+                const double X=Foot.X+Range(-4,4),Y=Foot.Y+Range(-6,6);
+                if(Coast::Trail(X,Y)<7.) continue;
+                const double Size=Range(.72,2.25);
+                PlaceWild(J%4?Heath:Stone,X,Y,SettlementGround(X,Y),Size,Size*(J%4?.25:.65),Range(0,360));
+            }
+        }
     }
 }

@@ -17,21 +17,28 @@ struct FGarden {
 #endif
     FIntPoint Settled{MAX_int32,MAX_int32};
 
-    bool Reserved(double X,double Y) const {
-        if(X*X+Y*Y<76.*76. || Coast::RoadCoverage(X,Y)>.045) return true;
-        const FVector P(X,Y,0);
-        for(const FVector& Centre:Outposts)
-            if(FVector::DistSquared2D(Centre,P)<25.*25.) return true;
-        for(const FVector& Centre:Clearings)
-            if(FVector::DistSquared2D(Centre,P)<5.*5.) return true;
-        return false;
-    }
     void Fill(FTile& Tile,FIntPoint Cell){
         Tile.Cell=Cell;
         TArray<FTransform> Rushes,Fronds;
         Rushes.Reserve(256);
         Fronds.Reserve(32);
         const Coast::SoilTile Soil(Cell.X,Cell.Y);
+        // A plot can affect this tile only if its exclusion circle reaches
+        // the tile rectangle. Keep the exact circular test for those nearby.
+        TArray<FVector,TInlineAllocator<16>> Nearby;
+        auto Keep=[&](const FVector& Centre,double Radius){
+            if(Centre.X<Soil.X-Radius || Centre.X>Soil.X+Span+Radius ||
+               Centre.Y<Soil.Y-Radius || Centre.Y>Soil.Y+Span+Radius) return;
+            Nearby.Emplace(Centre.X,Centre.Y,Radius*Radius);
+        };
+        for(const auto& Centre:Outposts) Keep(Centre,25.);
+        for(const auto& Centre:Clearings) Keep(Centre,5.);
+        auto Reserved=[&](double X,double Y){
+            if(X*X+Y*Y<76.*76.) return true;
+            for(const auto& Plot:Nearby)
+                if(FMath::Square(Plot.X-X)+FMath::Square(Plot.Y-Y)<Plot.Z) return true;
+            return Coast::RoadCoverage(X,Y)>.045;
+        };
         FRandomStream R(int32(uint32(Cell.X)*73856093u ^ uint32(Cell.Y)*19349663u ^ 0x8579u));
         // Jittered sites, thinned in patches by wind exposure and height.
         constexpr int Rows=22;
@@ -41,18 +48,19 @@ struct FGarden {
             const double Chance=R.FRand(), Size=R.FRand(), Angle=R.FRand()*360.;
             const bool Fern=R.FRand()<.065;
 
+            const double Rate=(Fern?.85:1.)*(Economy?.56:1.);
+            if(Chance>Rate) continue;
             const double Patch=.68*Coast::Vein(X,Y,6.)+.32*Coast::Vein(X+63,Y,2.);
             const double Abundance=Coast::Ease(.22,.73,Patch);
-            const double Rate=Fern?.85:Local?1.:.35;
-            if(Chance>Rate*(Economy?.56:1.)*(.07+.92*Abundance)) continue;
+            if(Chance>Rate*(.07+.92*Abundance)) continue;
             if(Reserved(X,Y)) continue;
             const auto [Z,GX,GY]=Soil.At(X,Y);
             if(Z<.45) continue;
             if(GX*GX+GY*GY>.62) continue;
             const FVector Up=FVector(-GX,-GY,1.).GetSafeNormal();
             const FQuat Align=FQuat::FindBetweenNormals(FVector::UpVector,Up);
-            const double Width=Fern?.28+.39*Size:(.74+.59*Size)*(Local?1.:5.);
-            const double Height=Width*(.58+.39*Abundance)*(Z>145?.75:1.);
+            const double Width=Fern?.28+.39*Size:(.74+.59*Size)*(Local?1.:1.24);
+            const double Height=Width*(.58+.39*Abundance)*(Z>145?.75:1.)*((Fern || Local)?1.:.74);
             const FVector Root(X*100,Y*100,Z*100-(Fern?5.:2.));
             (Fern?Fronds:Rushes).Emplace(Align*FRotator(0,Angle,0).Quaternion(),Root,FVector(Width,Width,Height));
         }
@@ -133,7 +141,7 @@ void Start(AActor* Land,bool Economy){
         ? LoadObject<UMaterialInterface>(nullptr,Salt):nullptr;
     auto* Grass=Gradient?LoadObject<UStaticMesh>(nullptr,Path):nullptr;
     Garden->Local=Grass!=nullptr;
-    if(!Grass) Grass=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Bellwater/Bank/grass_medium_01/grass_medium_01/StaticMeshes/grass_medium_01_small_a_LOD0"));
+    if(!Grass) Grass=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Bellwater/Bank/Marram/StaticMeshes/Marram"));
     auto* Fern=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Bellwater/Market/Fern_1/StaticMeshes/Fern_1"));
     if(!Grass || !Fern) return;
     UMaterialInterface* Blade=nullptr;
@@ -144,7 +152,13 @@ void Start(AActor* Land,bool Economy){
         Tint->SetScalarParameterValue(TEXT("Normal Map Flatten"),.78f);
         Tint->SetScalarParameterValue(TEXT("Wind Intensity"),.26f);
         Blade=Tint;
-    }else Blade=Finish(TEXT("Rush"));
+    }else{
+        Blade=Grass->GetMaterial(0);
+        if(!Blade || Blade->GetName()!=TEXT("M_Marram")){
+            UE_LOG(LogTemp,Error,TEXT("Missing shared grass material"));
+            return;
+        }
+    }
     UMaterialInterface* Leaf=Finish(TEXT("Frond"));
     auto Batch=[&](UStaticMesh* Mesh){
         auto* Set=NewObject<FBatch>(Land);
@@ -157,7 +171,8 @@ void Start(AActor* Land,bool Economy){
         Set->SetCastShadow(false);
         Set->SetAffectDistanceFieldLighting(false);
         Set->SetCullDistances(Economy?1500:2100,Economy?2200:2900);
-        Set->SetWorldPositionOffsetDisableDistance(1450);
+        // Marram sinks over the cull interval using world position offset.
+        if(Mesh!=Grass || Garden->Local) Set->SetWorldPositionOffsetDisableDistance(1450);
         Set->RegisterComponent();
         return Set;
     };

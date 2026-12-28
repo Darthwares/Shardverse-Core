@@ -21,7 +21,7 @@ data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
 if not re.search(r"Bellwater terrain " + material + r"\s", data):
     sys.exit("Missing expected material " + material)
-if re.search(r": Error:|Nanite .*buffer overflow detected|OutOfMemory|Failed to compile Material|Missing.*M_Reach|M_(?:Skep|Goldwing|Vow|Linen|Keel|Folio|Skerries|Sound).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
+if re.search(r": Error:|Nanite .*buffer overflow detected|OutOfMemory|Failed to compile Material|Missing.*M_Reach|M_(?:Marram|Skep|Goldwing|Vow|Linen|Keel|Folio|Skerries|Sound).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
     sys.exit("Check renderer errors and soil traces in " + str(log))
 if profile in ("balanced", "economy"):
     startup = data.partition("Bellwater terrain ")[0]
@@ -113,8 +113,16 @@ else:
 kind = "Coast" if coast else "Register" if book else "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
-if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
-    sys.exit("Expected one client foliage pool")
+pools = re.findall(r"Understory pool 25 tiles mesh (\S+)", data)
+if len(pools) != 1 or pools[0] not in ("Marram", "SM_Fol_Grass_Clump_1"):
+    sys.exit("Expected one client foliage pool with a reviewed mesh")
+content = frames.resolve().parents[2] / "Content"
+if not (content / "BellwaterLocal/Verge/MI_SaltGrass.uasset").is_file() and pools != ["Marram"]:
+    sys.exit("Shared grass was not selected on a clean install")
+if data.count("Bee forage 418 plants") != 1:
+    sys.exit("Missing or changed hive beds")
+if data.count("Reach road beds 12928 grass tufts 239 lowland trees") != 1:
+    sys.exit("Roadside layout changed. Compare optional and shared installs.")
 if data.count("Understory diagonal reversal restored") != 1:
     sys.exit("Foliage pool did not recover from a partial refill")
 before, after = data.split("Understory diagonal reversal restored")

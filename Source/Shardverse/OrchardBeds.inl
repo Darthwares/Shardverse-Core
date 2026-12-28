@@ -43,3 +43,34 @@
         }
     }
 }
+    // Bee forage. Leave the approach from the first pair of trees bare.
+    // The smaller flowers sit below the landing boards on the uphill side.
+    {
+        FRandomStream Seed(14015);
+        int Planted=0;
+        for(int Row=0;Row<4;++Row){
+            const double Edge=-69.-Row*10.8;
+            for(int J=0;J<22;++J){
+                const double Y=1107.+J*1.13;
+                const double X=Edge+2.45*FMath::Sin(J*.37+Row);
+                if((J+Row)%5==0 || (Row==2 && J>13) || (Row==3 && J<9)) continue;
+                for(int K=0;K<11;++K){
+                    const double A=X+Seed.FRandRange(-1.05,1.05), B=Y+Seed.FRandRange(-1.4,1.4);
+                    if(FMath::Abs(A+75.9)<1.25 || FMath::Abs(B-1116.5)<.85 ||
+                       Coast::Trail(A,B)<6. || FVector::Dist2D(FVector(A,B,0),Outposts[1])<26.) continue;
+                    const auto P=OrchardArt::Foot(A,B);
+                    if(FVector::Dist2D(P,Apiary::Base(0))<375. && A>-78.3) continue;
+                    auto* Set=K<6?Marram:(Row+J/4)%3?Iris:Poppy;
+                    if(!Set) continue;
+                    const double Height=Seed.FRandRange(.24,.64)*(K<6?.62:1.);
+                    const auto Bounds=Set->GetStaticMesh()->GetBounds();
+                    const double Scale=Height*50./FMath::Max(1.,double(Bounds.BoxExtent.Z));
+                    const double Sink=Height*17.+(Bounds.Origin.Z-Bounds.BoxExtent.Z)*Scale;
+                    Batches.FindChecked(Set).Emplace(FRotator(0,Seed.FRandRange(0,360),0),
+                        P-FVector(0,0,Sink),FVector(Scale));
+                    ++Planted;
+                }
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Bee forage %d plants"),Planted);
+    }

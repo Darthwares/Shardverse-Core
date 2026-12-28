@@ -213,6 +213,13 @@ void DressCoast(AActor* Land)
     if(Stone) Stone->SetCullDistances(12000,16500);
     if(Shrine) Shrine->SetCullDistances(16000,24000);
     // M_Reach paints the road into the ground. Only verge planting remains here.
+    auto* Marram=Scatter(TEXT("/Game/Bellwater/Bank/Marram/StaticMeshes/Marram"),true);
+    if(Marram){
+        Marram->SetCastShadow(false);
+        Marram->SetAffectDistanceFieldLighting(false);
+        Marram->SetCullDistances(3000,4300);
+    }
+    int LowlandTrees=0;
     auto Route=[&](auto Point,double From,double To){
         for(double T=From;T<To;T+=2.){
             FVector A=Point(T),B=Point(T+2.);
@@ -224,7 +231,32 @@ void DressCoast(AActor* Land)
                     auto P=A+Side*Offset;
                     if(Coast::Trail(P.X,P.Y)<2.3 || InVillage(P.X,P.Y)) return;
                     P.Z=SettlementGround(P.X,P.Y);
-                    Plant(Set,P*100-FVector(0,0,Sink),Scale);
+                    // Always draw the rotation. An absent optional rock must not
+                    // move the trees and flowers on the rest of the route.
+                    const double Yaw=Rand(0,360);
+                    if(!Set) return;
+                    const auto Foot=P*100-FVector(0,0,Sink);
+                    if(Set==Marram){
+                        if(Coast::RoadCoverage(P.X,P.Y)>.035 || Coast::Orchard::Reserve(P.X,P.Y)) return;
+                        const double GX=SettlementGround(P.X+.5,P.Y)-SettlementGround(P.X-.5,P.Y);
+                        const double GY=SettlementGround(P.X,P.Y+.5)-SettlementGround(P.X,P.Y-.5);
+                        const auto Up=FVector(-GX,-GY,1.).GetSafeNormal();
+                        if(Up.Z<.79) return;
+                        const auto Turn=FQuat::FindBetweenNormals(FVector::UpVector,Up);
+                        Batches.FindChecked(Set).Emplace(Turn*FRotator(0,Yaw,0).Quaternion(),Foot,FVector(Scale,Scale,Scale*.71));
+                        return;
+                    }
+                    if(Set==Birch || Set==Elm){
+                        if(Coast::RoadCoverage(P.X,P.Y)>.01 || Coast::Orchard::Reserve(P.X,P.Y)) return;
+                        ++LowlandTrees;
+                        const auto Bounds=Set->GetStaticMesh()->GetBounds();
+                        Scale*=605./FMath::Max(1.,double(Bounds.BoxExtent.Z));
+                        auto Root=Foot;
+                        Root.Z-=Scale*(Bounds.Origin.Z-Bounds.BoxExtent.Z);
+                        Batches.FindChecked(Set).Emplace(FRotator(0,Yaw,0),Root,FVector(Scale));
+                        return;
+                    }
+                    Batches.FindChecked(Set).Emplace(FRotator(0,Yaw,0),Foot,FVector(Scale));
                 };
                 const double Sign=Rand(-1,1)>0?1.:-1.;
                 const double Density=FMath::Sin(T*.035);
@@ -232,12 +264,12 @@ void DressCoast(AActor* Land)
                     Verge(Moss,Sign*Rand(4,8),Rand(.51,1.28),20);
                     if(Rand(0,1)<.4) Verge(Bush,Sign*Rand(4.4,8.6),Rand(.53,1.19),9);
                     Verge(Fern,Sign*Rand(3.1,5.),Rand(.39,.97),6);
-                    if(Rand(0,1)<.25) Verge(A.Z>95?Pine:Birch,Sign*Rand(9,28),Rand(.85,1.8),52);
+                    if(Rand(0,1)<.25) Verge(A.Z>95?Pine:(Birch?Birch:Elm),Sign*Rand(9,28),Rand(.85,1.8),52);
                 }
                 if(Rand(0,1)<.1) Verge(Stone,-Sign*Rand(4.5,10),Rand(6,14),41);
                 for(int I=0;I<3;I++){
-                    Verge(Grass,-Sign*Rand(2.45,4.8),Rand(2,5),2);
-                    Verge(Grass,Sign*Rand(2.45,7.8),Rand(2.1,5.6),2);
+                    Verge(Marram,-Sign*Rand(3.15,5.1),Rand(.64,1.23),2);
+                    Verge(Marram,Sign*Rand(3.15,7.8),Rand(.73,1.38),2);
                     if(Rand(0,1)<.46) Verge(Density>0?Poppy:Iris,Sign*Rand(2.85,6.7),Rand(.16,.36),4);
                 }
             }
@@ -247,6 +279,8 @@ void DressCoast(AActor* Land)
     Route([](double T){return FVector(Coast::Strand(T),T,0);},7,1520);
     Route([](double T){return FVector(-T,Coast::Fork(-T),0);},0,1160);
     Route([](double T){return FVector(-1160,T,0);},Coast::Ridge(-1160),Coast::Fork(-1160));
+    UE_LOG(LogTemp,Display,TEXT("Reach road beds %d grass tufts %d lowland trees"),
+        Marram?Batches.FindChecked(Marram).Num():0,LowlandTrees);
     // The three town centres are reserved for keepers and signals. All detail
     // coordinates below are in metres relative to a town, including offsets.
     auto Ground=[](int Site,double X,double Y,double Lift=0.){
