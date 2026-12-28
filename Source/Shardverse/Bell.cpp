@@ -818,6 +818,13 @@ void ATidekeeper::BeginPlay()
     }
 #endif
     Home = GetActorLocation();
+#if !UE_BUILD_SHIPPING
+    if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("BellUndertow"))){
+        const double X=38.,Y=-102.72;
+        SetActorLocation({X*100.,Y*100.,SettlementGround(X,Y)*100.+175.},false,nullptr,ETeleportType::TeleportPhysics);
+    }
+#endif
     if(!bWisp && Controller && IsLocallyControlled()) Controller->SetControlRotation(FRotator(-12,0,0));
     if (bWisp)
     {
@@ -917,6 +924,22 @@ void ATidekeeper::Controls()
         return;
 #if !UE_BUILD_SHIPPING
     if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld"))){
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellUndertow"))){
+            const FVector P=GetActorLocation();
+            if(ShoreUntil<0.){
+                AutoRun=true;
+                AddMovementInput(FVector::ForwardVector,1);
+                if(P.Z< -130 && !SurveyStep){
+                    ++SurveyStep;
+                    UE_LOG(LogTemp,Display,TEXT("Undertow wading %s"),*P.ToString());
+                }
+            }else if(SurveyStep==1 && bReachedBank && !AutoRun && P.X>3850 && P.X<5942 &&
+                     P.Z> -75 && GetCharacterMovement()->IsMovingOnGround()){
+                ++SurveyStep;
+                UE_LOG(LogTemp,Display,TEXT("Undertow grounded on bank %s"),*P.ToString());
+            }
+            return;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk"))){
             CourtWalk(this,false);
             return;
@@ -1694,6 +1717,7 @@ void ATidekeeper::Flash_Implementation(int32 Slot, ATidekeeper *Unit)
         : TEXT("/Game/Bellwater/Wake/Wake/Materials/M_WakeCrystal")));
     Ray->SetLifeSpan(.21f);
 }
+#include "Undertow.inl"
 void ATidekeeper::Simulate(float Delta)
 {
     float Now = GetWorld()->GetTimeSeconds();
@@ -1705,6 +1729,7 @@ void ATidekeeper::Simulate(float Delta)
             HuntTarget.Reset();
             NextSight = -1.f;
             SetActorLocation(Home, false, nullptr, ETeleportType::TeleportPhysics);
+            DryTrail.Reset();
             Health = bWisp ? 75 : 100;
             Energy = 100;
         }
@@ -1712,12 +1737,7 @@ void ATidekeeper::Simulate(float Delta)
     }
     if (!bWisp)
     {
-        if (GetActorLocation().Z < -280)
-        {
-            GetCharacterMovement()->StopMovementImmediately();
-            UE_LOG(LogTemp,Display,TEXT("Bellwater recovered player below shore at %s"),*GetActorLocation().ToString());
-            SetActorLocation(Home);
-        }
+        CheckShore();
         if (Now >= Regen)
         {
             Energy = FMath::Min(100, Energy + 5);
@@ -2194,7 +2214,11 @@ void ABellHUD::DrawHUD()
         Rect(Back,(W-Width)/2-12,H-174,Width+24,Height+12);
         Center(Action,TextGold,W/2,H-168);
     }
-    if(OnRopewalk || Speaking || Speaker!=INDEX_NONE || !P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
+    const bool Wading=P->Health && Undertow::Wading(P);
+    const bool Returned=P->Health && GetWorld()->GetTimeSeconds()<P->ShoreUntil;
+    if(Returned) Clue=P->bReachedBank?TEXT("The tide set you back on the bank."):TEXT("The current carried you back to the quay.");
+    else if(Wading) Clue=TEXT("Undertow   /   Turn back towards dry ground.");
+    if(Wading || Returned || OnRopewalk || Speaking || Speaker!=INDEX_NONE || !P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
         float TW,TH;
         GetTextSize(Clue,TW,TH,Face);
         Rect(Back,(W-TW)/2-12,H-208,TW+24,TH+12);

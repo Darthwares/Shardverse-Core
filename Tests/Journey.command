@@ -7,6 +7,7 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$engine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 [[ -x "$editor" && -f Binaries/Mac/libUnrealEditor-Shardverse.dylib ]] || { echo 'Build Bellwater first.'; exit 1; }
 port=17879
+[[ ${1:-} != undertow ]] || port=17893
 [[ ${1:-} != mend ]] || port=17885
 [[ ${1:-} != court ]] || port=17884
 [[ ${1:-} != homeward ]] || port=17883
@@ -117,6 +118,17 @@ if [[ ${1:-} == court ]]; then
  done
  echo 'Both crossings must also finish on the host'
  exit 1
+fi
+if [[ ${1:-} == undertow ]]; then
+ launch shore '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellUndertow
+ expectlog shore "listening on port $port"
+ launch swimmer "127.0.0.1:$port" -game -BellUndertow
+ expectlog swimmer 'Undertow grounded on bank'
+ grep 'Undertow wading' "$logs/swimmer.log"
+ grep 'Undertow received bank' "$logs/swimmer.log"
+ grep 'recovered player below shore.*(bank)' "$logs/shore.log"
+ if grep -Eq ': Error:|Fatal error|Bellwater saved' "$logs"/*.log; then exit 1; fi
+ exit 0
 fi
 if [[ ${1:-} == clearance ]]; then
  launch ground '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCheckRoad

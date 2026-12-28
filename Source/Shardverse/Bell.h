@@ -65,6 +65,11 @@ class ATidekeeper : public ACharacter
     void Equip();
     Tide::Clock Recovery;
     FVector Home;
+    TArray<FVector,TInlineAllocator<5>> DryTrail;
+    void CheckShore();
+    UFUNCTION(Client, Reliable) void ClientShore(bool Nearby);
+    double ShoreUntil=-1.;
+    bool bReachedBank=false;
     float Wake = 0, RootUntil = 0, Bite = 0, Regen = 0;
     // Server-only perception. A disconnected player's pawn must not be retained.
     TWeakObjectPtr<ATidekeeper> HuntTarget;

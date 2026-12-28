@@ -32,5 +32,11 @@ if [[ "$mode" == lan || "$mode" == local ]]; then
   if lsof -nP -iUDP:7777 >/dev/null; then echo 'UDP port 7777 is already in use.' >&2; exit 1; fi
   echo "Hosting on $address:7777. Leaving the game ends this session."
 fi
-exec "$game" "${args[@]}" -BellClient -NoSplash -NoSteam -windowed -ResX=1440 -ResY=900 \
+# Let Unreal select the monitor size in desktop fullscreen mode.
+case "${SHARD_DISPLAY:-fullscreen}" in
+ fullscreen) display_args=(-fullscreen) ;;
+ windowed) display_args=(-windowed -ResX=1440 -ResY=900) ;;
+ *) echo 'Choose SHARD_DISPLAY=fullscreen or windowed.' >&2; exit 2 ;;
+esac
+exec "$game" "${args[@]}" -BellClient -NoSplash -NoSteam "${display_args[@]}" \
  "${shard_startup[@]}" "-ExecCmds=$shard_graphics"

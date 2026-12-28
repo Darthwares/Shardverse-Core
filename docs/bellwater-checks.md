@@ -315,3 +315,9 @@ Run `Tests/SlopeSurvey.command watch` with the editor and a standalone Developme
 The local editor on the 24 GB M4 Pro passed all twelve views and 9,374 road probes. The last pair measured −68.62° and −52.87°. In the closer straight approach the beacon overlaps the door and the frame cuts off the high sails. The wider verge view separates the door from the beacon and includes the full wheel. The windmill remains a closed exterior. Foreground GPU cost and simultaneous remote client playback remain unverified.
 
 The local standalone Balanced build also passed the twelve-stop route, including the paired wheel angles and the fifteen-light check.
+
+### Undertow
+
+Run `Tests/Journey.command undertow` with the editor built. The server starts the test pawn inland of the southern inlet. The client walks east at Y = −102.72 m until the first recovery. The test requires a wading observation, a server-selected bank, client notification, cancellation of auto-run and grounded movement with no world save. The M4 Pro run entered deep water at X = 59.69 m and landed at X = 54.25 m. Occupied return spots and a disappearing bridge still need a separate multiplayer review.
+
+The standalone launcher requests fullscreen for solo, join and host. A stub executable verified flag selection and the windowed override. On this Mac the engine reported 1920 × 1080 during a fullscreen run but the window occupied 1920 × 1050 below the menu bar. Do not treat the engine setting as proof of exclusive display coverage.

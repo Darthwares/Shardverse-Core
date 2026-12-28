@@ -6,7 +6,7 @@ This Unreal 5.9 development build has no public matchmaking, account layer or ne
 
 Run `./Tools/PackageMac.command` with Xcode, Metal, Unreal 5.9 and its templates installed. The tool builds the Git index, including staged edits. It creates a separate project below Saved/Packages, provisions local engine templates and prints the path to **Play Bellwater**. Unstaged edits and private art stay out of the default cook. Keep the complete folder together. This is a local Development build, without distribution signing or notarization.
 
-* Open **Bellwater.command** in that folder for single player at 1440 × 900. Use `SHARD_QUALITY=economy ./Bellwater.command` from the folder for lower rendering cost. Opening the app directly skips the wrapper's resolution, quality and frame limits.
+* Open **Bellwater.command** in that folder for single player. The launcher requests desktop fullscreen. macOS may reserve the menu bar. Use `SHARD_DISPLAY=windowed ./Bellwater.command` for a 1440 × 900 window. Use `SHARD_QUALITY=economy ./Bellwater.command` from the folder for lower rendering cost. Opening the app directly skips the wrapper's resolution, quality and frame limits.
 * Open **Host Bellwater LAN.command** to play and host in the same process. The guest opens **Join Bellwater.command** from the same build and enters the host's private IPv4 address. The session ends when the host quits. Anyone who can reach the host may join. Keep UDP 7777 private.
 * To test on one Mac, use `./Bellwater.command local` and join 127.0.0.1. The packaged app uses its own sandbox and save. Editor saves are separate. No save migration is performed.
 
@@ -135,3 +135,8 @@ Walk south from Widow’s Fold. The paired wheel tracks cross the high ground an
 ### The fifteen panes
 
 Stand a few paces north of Sen at dusk. Three narrow roofs shelter fifteen dark lanterns on the wall. The flowers below the middle roof are a different colour. With the register corrected and two signals burning, face the wall and press **E** beside Sen. Count the panes again. A friend arriving after the bell should see the same lights. Turn north to follow the tracks back to the Fold.
+
+
+## The undertow
+
+When the shallows turn dangerous, the HUD asks you to turn inland. If the tide pulls you under, the host checks the last five dry footholds in reverse order. It skips missing floors and occupied spots. A rescue stops auto-run. If none of the five spots is safe you return to spawn. Death still returns you to spawn. The trail lasts only for the current life and is never written into a guild save.
