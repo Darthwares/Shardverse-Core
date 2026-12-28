@@ -15,6 +15,7 @@
             if(Plot.Site!=Site) continue;
             const FVector Offset=Pos-Outposts[Site]-FVector(Plot.X,Plot.Y,0);
             const FVector Local=FRotator(0,Plot.Yaw,0).UnrotateVector(Offset);
+            if(Plot.Entrance==EEntry::House && Local.X>0 && Local.X<9.5 && FMath::Abs(Local.Y-1.)<1.65) return false;
             if(FMath::Abs(Local.X)<Plot.Width*.5+.84 && FMath::Abs(Local.Y)<Plot.Depth*.5+.84) return false;
         }
         return true;

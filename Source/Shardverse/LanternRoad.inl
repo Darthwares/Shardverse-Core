@@ -32,6 +32,7 @@ void BuildStation(AActor* Land,AActor* Fire,FVector Location,int Index)
         if(auto* Dye=Watcher->CreateDynamicMaterialInstance(J))
             Dye->SetVectorParameterValue(TEXT("Paint Tint"),J?Gold:Index==0?Teal:Index==1?Clay:Ink);
     // Use the same replicated state as Vey's gauge, including on a late join.
+    if(Index==0) Thresholds::WaxName(Fire);
     if(Index==0) for(double Y:Brinefold::Rows){
         const Brinefold::FCord Cord(Y);
         for(double Side:{-1.,1.}){

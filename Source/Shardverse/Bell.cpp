@@ -107,6 +107,7 @@ UMaterialInterface* Finish(const TCHAR* Name)
     return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Bellwater/Surfaces/M_"))+Name));
 }
 #include "Coast.inl"
+#include "CourtWalk.inl"
 #include "Understory.inl"
 #include "LanternRoad.inl"
 void Village(UWorld *W,ATideState* State)
@@ -682,6 +683,9 @@ void ATidekeeper::BeginPlay()
 {
     Super::BeginPlay();
 #if !UE_BUILD_SHIPPING
+    if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk")))
+        SetActorLocation(Thresholds::YardGround(10.,0.)+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);
     int32 Index=-1;
     if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Value(FCommandLine::Get(),TEXT("BellStation="),Index) && Index>=0 && Index<3){
@@ -784,6 +788,10 @@ void ATidekeeper::Controls()
         return;
 #if !UE_BUILD_SHIPPING
     if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld"))){
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk"))){
+            CourtWalk(this,false);
+            return;
+        }
         int32 Expected;
         if(FParse::Value(FCommandLine::Get(),TEXT("BellObserve="),Expected)){
             auto* S=GetWorld()->GetGameState<ATideState>();
@@ -810,6 +818,7 @@ void ATidekeeper::Controls()
         const double Now=GetWorld()->GetTimeSeconds();
         if(!S || Now<NextTest) return;
         #include "OrchardWalk.inl"
+        #include "StepWalk.inl"
         if(FParse::Param(FCommandLine::Get(),TEXT("BellWatchReview"))){
             if(SurveyStep>=16){ PC->ConsoleCommand(TEXT("quit")); return; }
             if(SurveyStep==14){
@@ -918,7 +927,8 @@ void ATidekeeper::Controls()
             return;
         }
         const bool bYard=FParse::Param(FCommandLine::Get(),TEXT("BellYardSurvey"));
-        if(bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+        const bool bDoors=FParse::Param(FCommandLine::Get(),TEXT("BellDoorSurvey"));
+        if(bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
             struct FSlopeView {
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
@@ -941,7 +951,20 @@ void ATidekeeper::Controls()
                 {TEXT("Dark lamps"),Coast::Strand(1156),1156,3,-51,19.5,0},
                 {TEXT("Lit lamps"),Coast::Strand(1156),1156,3,-51,19.5,1}
             };
-            const auto Views=bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
+            const double Village=Outposts[1].X;
+            const auto VatView=Thresholds::Gate(-8.48,-1.83);
+            const FSlopeView Doors[]={
+                {TEXT("South steps"),Village+8.7,1147.,0,-145,9,0},
+                {TEXT("East steps"),Village+17.5,1156.,0,-43,8,0},
+                {TEXT("Mill"),Village+5.,1165.,1,-10,14,1},
+                {TEXT("North house"),Village-1.,1172.,-6,83,14,1},
+                {TEXT("West steps"),Village-5.,1163.,2,-166,14,1},
+                {TEXT("Dyers court"),Village-21.8,1159.4,-6,-166,8,1},
+                {TEXT("Blue vat"),VatView.X,VatView.Y,-10,-75,14,0},
+                {TEXT("Wax name"),VatView.X,VatView.Y,-10,-75,14,1},
+                {TEXT("Return"),Village-12.,1175.,-4,-54,8,1}
+            };
+            const auto Views=bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
             const int Scene=SurveyStep/2;
             if(Scene>=Views.Num()){ PC->ConsoleCommand(TEXT("quit")); return; }
             const auto& View=Views[Scene];
@@ -959,7 +982,7 @@ void ATidekeeper::Controls()
                 if(bYard && !CheckVowLamps(S,View.Signals>0))
                     UE_LOG(LogTemp,Error,TEXT("Brinefold lamp state failed"));
                 UE_LOG(LogTemp,Display,TEXT("%s survey %d %s at %s hour %.2f storm %.2f grounded %d"),
-                    bYard?TEXT("Yard"):TEXT("Slope"),
+                    bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
                     Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
                     GetCharacterMovement()->IsMovingOnGround());
                 FScreenshotRequest::RequestScreenshot(true);
@@ -1503,6 +1526,10 @@ void ATidekeeper::Simulate(float Delta)
 void ATidekeeper::Tick(float Delta)
 {
     Super::Tick(Delta);
+#if !UE_BUILD_SHIPPING
+    if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk"))) CourtWalk(this,true);
+#endif
     Equip();
     if(MeleePose){
         auto* Anim=GetMesh()->GetAnimInstance();
@@ -1795,6 +1822,13 @@ void ABellHUD::DrawHUD()
             Panel(W/2-128,26,256,30);
             Center(Road.Guide,TextGold,W/2,33);
         }
+    }
+    const auto Court=FRotator(0,Thresholds::GateYaw,0).UnrotateVector(.01*Here-Thresholds::Gate(0));
+    if(Court.X>=-12. && Court.X<=4.5 && FMath::Abs(Court.Y)<(Court.X<-3.?7.:2.2)){
+        Place=TEXT("Dyers' Court");
+        Clue=Court.X>-3.?TEXT("Two colours for a wedding. Nessa leaves the binding thread undyed.") :
+            GS->Signals>0?TEXT("LYSA. Written in wax on the blue vat, in a child's unsteady hand.") :
+            TEXT("The blue vat is still warm. Under the stain you can feel the ridges of a name.");
     }
     if(Coast::Orchard::Visit(X*.01,Here.Y*.01)){
         Place=TEXT("Kin Orchard");

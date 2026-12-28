@@ -8,6 +8,8 @@ import sys
 
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
+walk = len(sys.argv)>4 and sys.argv[4]=="walk"
+doors = len(sys.argv)>4 and sys.argv[4]=="doors"
 yard = len(sys.argv)>4 and sys.argv[4]=="yard"
 orchard = len(sys.argv)>4 and sys.argv[4]=="orchard"
 weather = len(sys.argv)>4 and sys.argv[4]=="weather"
@@ -15,11 +17,17 @@ data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
 if not re.search(r"Bellwater terrain " + material + r"\s", data):
     sys.exit("Missing expected material " + material)
-if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|M_Vow.*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
+if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|M_(?:Vow|Linen).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
     sys.exit("Check renderer errors and soil traces in " + str(log))
 if profile in ("balanced", "economy"):
     startup = data.partition("Bellwater terrain ")[0]
-    for setting in ("r.Nanite.Streaming.StreamingPoolSize:192", "r.Shadow.Virtual.MaxPhysicalPages:1536",
+    textures, nanite, pages = (640, 128, 768) if profile == "economy" else (896, 160, 1024)
+    # StreamingManagerTexture emits the CSV metadata only when it resizes the pool.
+    changes = re.findall(r'Texture pool size now (\d+) MB|streamingpoolsizemb="(\d+)"', data)
+    if f"Texture pool is {textures} MB (of " not in startup or any(
+            int(size or metadata) != textures for size, metadata in changes):
+        sys.exit("Metal texture budget changed between startup and play")
+    for setting in (f"r.Nanite.Streaming.StreamingPoolSize:{nanite}", f"r.Shadow.Virtual.MaxPhysicalPages:{pages}",
                     "r.DynamicGlobalIlluminationMethod:0", "r.ReflectionMethod:2"):
         if f"Set CVar [[{setting}]]" not in startup:
             sys.exit("Missing startup setting " + setting)
@@ -27,6 +35,19 @@ if not re.search(r"Ridge collision instances [1-9]\d*", data):
     sys.exit("No ridge collision")
 if not re.search(r"Bellwater windbreaks [1-9]\d* beds [1-9]\d* shrubs", data):
     sys.exit("Missing hillside planting")
+if walk:
+    steps = re.findall(r"Stair walk (\d) phase (\d) at .*?stone (\d)", data)
+    if steps != [(str(i), str(j), str(j%2)) for i in range(5) for j in range(1,5)] or "Brinefold walks complete" not in data:
+        sys.exit("Incomplete Brinefold stair traversal")
+    views = re.findall(r'Stair walk 4 phase (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
+    if len(views)!=8 or any(views[i*2][0]!=str(i+1) or not views[i*2+1][1] for i in range(4)):
+        sys.exit("Passage captures missing")
+    for _, shot in views[1::2]:
+        image = frames/(shot+".png")
+        if not image.is_file() or image.stat().st_size<1024:
+            sys.exit("Missing stair walk image")
+        print("Passage", image)
+    sys.exit(0)
 if orchard:
     places = ["Fork", "First pair", "Mid-climb", "Dark glass", "Memorial"]
     stops = re.findall(r"Orchard stop (\d) at X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) names (\d) grounded 1", data)
@@ -37,6 +58,9 @@ if orchard:
             sys.exit("Orchard route drift")
     if float(stops[-1][3])-float(stops[0][3])<1800 or stops[-1][1:3]!=stops[-2][1:3]:
         sys.exit("Orchard ascent or paired camera failure")
+elif doors:
+    places = ["South steps", "East steps", "Mill", "North house", "West steps", "Dyers court", "Blue vat", "Wax name", "Return"]
+    hours = [9, 8, 14, 14, 14, 8, 14, 14, 8]
 elif yard:
     if "Bellwater daylight cubemap active" not in data:
         sys.exit("Daylight cubemap unavailable")
@@ -56,7 +80,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
-kind = "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
+kind = "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
@@ -123,5 +147,7 @@ for i, name in enumerate(places):
         sys.exit("Unexpected or incomplete screenshot " + str(image))
     captures.append(image)
     print(name, image)
+if doors:
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[6:8], "wax"], check=True)
 if yard:
     subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[-2:]], check=True)

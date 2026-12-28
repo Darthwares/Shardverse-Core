@@ -6,11 +6,13 @@
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
 {
-    BuildOutposts(Land);
+    Thresholds::FStones Fronts(Land);
+    BuildOutposts(Land,Fronts);
     WesternCollision(Land);
     BuildOutcrops(Land);
     OrchardArt::Trunks(Land);
     Brinefold::Posts(Land);
+    Thresholds::YardCollision(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);
     auto Rand=[&](float A,float B){return R.FRandRange(A,B);};
@@ -312,8 +314,8 @@ void DressCoast(AActor* Land)
         for(int J=0;J<8;J++) Beam(Edge(J),Edge(J+1),4.,Brass);
         Put(2,NetPoint(U,0),{13,22,13},K%2?Glass:Clay);
     }
-    for(double X:{10.8,11.9,13.}) Cask(1,X,9.2);
-    for(double Y:{-1.,.2,1.4}) Cask(1,-11,Y);
+    for(double X:{11.6,12.7,13.8}) Cask(1,X,9.2);
+    for(double Y:{-3.2,-2.15,-1.1}) Cask(1,-11.8,Y);
     for(double Y:{12.,13.,14.}){
         Plant(Jar,Ground(1,8,Y,-.04),1.2);
         Plant(Bush,Ground(1,9,Y,-.09),.8);
@@ -349,6 +351,7 @@ void DressCoast(AActor* Land)
     for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
     #include "SettlementBanks.inl"
     #include "WeddingCloths.inl"
+    #include "DyersCourt.inl"
     #include "WesternRoad.inl"
     #include "GateGarden.inl"
     #include "OrchardBeds.inl"

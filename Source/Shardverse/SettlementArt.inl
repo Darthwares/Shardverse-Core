@@ -1,11 +1,13 @@
 // Settlement coordinates use metres. Rendered and dedicated builds use the same plots.
 const FVector Outposts[]={{-1160,Coast::Ridge(-1160),0},{Coast::Strand(1160),1160,0},{-1160,Coast::Fork(-1160),0}};
+enum class EEntry { None, House, Mill, Passage };
 struct FCoastalPlot
 {
     int32 Site;
     double X,Y,Yaw,Width,Depth,Height;
     const TCHAR* Local;
     const TCHAR* Fallback;
+    EEntry Entrance=EEntry::None;
 };
 constexpr FCoastalPlot Plots[]={
     // High Watch. The long curtain joins the bell tower to a stripped signal mill.
@@ -18,13 +20,13 @@ constexpr FCoastalPlot Plots[]={
     {0,14,13,-125,5,5,6,TEXT("House_01"),TEXT("house_1")},
     {0,-26,13,-30,5,5,5,TEXT("House_02"),TEXT("house_1")},
     // Brinefold. Trading stalls face the net yard between storehouses.
-    {1,16,3,140,8,6,8,TEXT("WaterMill_House"),TEXT("inn")},
-    {1,-16,1,15,6,6,8,TEXT("House_01"),TEXT("house_1")},
-    {1,0,-19,35,6,6,7,TEXT("House_02"),TEXT("blacksmith")},
-    {1,0,21,-80,5,6,5,TEXT("House_02"),TEXT("house_1")},
+    {1,16,3,140,8,6,8,TEXT("WaterMill_House"),TEXT("inn"),EEntry::Mill},
+    {1,-16,1,15,6,6,8,nullptr,TEXT("house_1"),EEntry::Passage},
+    {1,0,-19,35,6,6,7,TEXT("House_02"),TEXT("blacksmith"),EEntry::House},
+    {1,0,21,-80,5,6,5,TEXT("House_02"),TEXT("house_1"),EEntry::House},
     {1,-10,-7,15,3,3,3,nullptr,TEXT("market_stand_1")},
     {1,5,12,-105,3,3,3,nullptr,TEXT("market_stand_2")},
-    {1,24,-10,135,5,5,5,TEXT("House_02"),TEXT("house_1")},
+    {1,24,-10,135,5,5,5,TEXT("House_02"),TEXT("house_1"),EEntry::House},
     // Widow's Fold. Small terraces follow the contours on either side of the ravine.
     {2,-19,4,5,6,6,8,TEXT("House_01"),TEXT("house_1")},
     {2,-25,-3,16,4,4,5,TEXT("House_02"),TEXT("house_1")},
@@ -45,7 +47,9 @@ double SettlementGround(double X,double Y)
         +(U>V ? (U-V)*Coast::Height(A+DX,B) : (V-U)*Coast::Height(A,B+DY));
 }
 
-void BuildOutposts(AActor* Land)
+#include "Thresholds.inl"
+
+void BuildOutposts(AActor* Land,Thresholds::FStones& Steps)
 {
     const bool Render=Land->GetNetMode()!=NM_DedicatedServer;
     UInstancedStaticMeshComponent* Stonework=nullptr;
@@ -64,25 +68,67 @@ void BuildOutposts(AActor* Land)
         const FRotator Facing(0,Plot.Yaw,0);
         const FVector Centre=Outposts[Plot.Site]+FVector(Plot.X,Plot.Y,0);
         const FVector Size(Plot.Width,Plot.Depth,Plot.Height);
+        const double SurveyDepth=Plot.Entrance==EEntry::Passage?12.4:Size.Y;
         double Low=SettlementGround(Centre.X,Centre.Y),High=Low;
         // Sample the edges as well as the interior to sink the downhill skirt.
         for(int X=0;X<=8;++X){
             for(int Y=0;Y<=8;++Y){
-                const FVector Foot=Centre+Facing.RotateVector(FVector((X-4)*Size.X/8.,(Y-4)*Size.Y/8.,0));
+                const FVector Foot=Centre+Facing.RotateVector(FVector((X-4)*Size.X/8.,(Y-4)*SurveyDepth/8.,0));
                 const double Z=SettlementGround(Foot.X,Foot.Y);
                 Low=FMath::Min(Low,Z);
                 High=FMath::Max(High,Z);
             }
         }
         const double Floor=High+.12, Bottom=Low-.40;
-        auto* Hit=NewObject<UBoxComponent>(Land,FName(*FString::Printf(TEXT("OutpostFoundation_%d"),Index++)));
-        Hit->SetNetAddressable();
-        Hit->SetupAttachment(Land->GetRootComponent());
-        Hit->SetMobility(EComponentMobility::Static);
-        Hit->SetBoxExtent(FVector(Size.X*.48,Size.Y*.48,(Floor+Size.Z*.78-Bottom)*.5)*100.);
-        Hit->SetRelativeLocationAndRotation((Centre+FVector(0,0,(Bottom+Floor+Size.Z*.78)*.5))*100.,Facing);
-        Hit->SetCollisionProfileName(TEXT("BlockAll"));
-        Hit->RegisterComponent();
+        auto HitBox=[&](FVector Mid,FVector Extent){
+            auto* Hit=NewObject<UBoxComponent>(Land,FName(*FString::Printf(TEXT("OutpostFoundation_%d"),Index++)));
+            Hit->SetNetAddressable();
+            Hit->SetupAttachment(Land->GetRootComponent());
+            Hit->SetMobility(EComponentMobility::Static);
+            Hit->SetBoxExtent(Extent*100.);
+            Hit->SetRelativeLocationAndRotation(Mid*100.,Facing);
+            Hit->SetCollisionProfileName(TEXT("BlockAll"));
+            Hit->RegisterComponent();
+        };
+        auto Facade=[&](UStaticMesh* Mesh,FVector Foot,FVector Dimensions,bool QuarterTurn=false){
+            if(!Mesh) return;
+            const auto Bounds=Mesh->GetBounds();
+            if(Bounds.BoxExtent.GetMin()<=.01) return;
+            FRotator Rotation=Facing;
+            if(QuarterTurn){
+                Rotation.Yaw-=90;
+                Swap(Dimensions.X,Dimensions.Y);
+            }
+            const FVector Scale=Dimensions*50./Bounds.BoxExtent;
+            const FVector Pivot=Bounds.Origin-FVector(0,0,Bounds.BoxExtent.Z);
+            auto* View=NewObject<UStaticMeshComponent>(Land);
+            View->SetupAttachment(Land->GetRootComponent());
+            View->SetMobility(EComponentMobility::Static);
+            View->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            View->SetCanEverAffectNavigation(false);
+            View->SetStaticMesh(Mesh);
+            View->SetCullDistance(Dimensions.Z>=10. ? 82000.f : Dimensions.Z>=5. ? 48000.f : 16500.f);
+            View->SetRelativeTransform(FTransform(Rotation,Foot*100.-Rotation.RotateVector(Pivot*Scale),Scale));
+            View->RegisterComponent();
+        };
+        if(Plot.Entrance!=EEntry::None) Steps.Build(Plot,Centre,Floor,Bottom);
+        if(Plot.Entrance==EEntry::Passage){
+            // Leave a clear through route between the salt workshops.
+            for(double Side:{-1.,1.}){
+                const FVector Wing=Centre+Facing.RotateVector(FVector(0,4.2*Side,0));
+                const double Base=Bottom;
+                const double Height=Side<0?6.2:7.4;
+                HitBox(Wing+FVector(0,0,(Base+Floor+Height*.8)*.5),{2.95,2.,(Floor+Height*.8-Base)*.5});
+                if(!Render) continue;
+                Stonework->AddInstance(FTransform(Facing,(Wing+FVector(0,0,(Floor+Base)*.5))*100.,
+                    FVector(6,4.,Floor-Base)));
+                auto* Workshop=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Bellwater/Market/house_1/StaticMeshes/house_1"));
+                Facade(Workshop,Wing+FVector(0,0,Floor-.025),{6.,4.,Height});
+            }
+            continue;
+        }
+        HitBox(Centre+FVector(0,0,(Bottom+Floor+Size.Z*.78)*.5),
+               {Size.X*.48,Size.Y*.48,(Floor+Size.Z*.78-Bottom)*.5});
         if(!Render) continue;
 
         auto Masonry=[&](FVector Offset,FVector Dimensions){
@@ -96,6 +142,9 @@ void BuildOutposts(AActor* Land)
             if(FPackageName::DoesPackageExist(Path)) Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
             if(Mesh) ++LocalCount;
         }
+        // The public houses present their entrance on +Y. Keep the shared
+        // collision footprint while bringing the entrance around to +X.
+        const bool TurnHouse=!Mesh && Plot.Entrance==EEntry::House;
         if(!Mesh && Plot.Fallback){
             const FString Path=FString::Printf(TEXT("/Game/Bellwater/Market/%s/StaticMeshes/%s"),Plot.Fallback,Plot.Fallback);
             Mesh=LoadObject<UStaticMesh>(nullptr,*Path);
@@ -109,21 +158,9 @@ void BuildOutposts(AActor* Land)
         // Back the one-sided rampart with stone on the courtyard side.
         if(!Plot.Fallback && Plot.Site==0)
             Masonry({0,0,Floor+Size.Z*.445},{Size.X*.68,Size.Y,Size.Z*.89});
-        const FBoxSphereBounds Bounds=Mesh->GetBounds();
-        if(Bounds.BoxExtent.GetMin()<=.01) continue;
-        const FVector Scale=Size*50./Bounds.BoxExtent;
-        const FVector Pivot=Bounds.Origin-FVector(0,0,Bounds.BoxExtent.Z);
-        auto* View=NewObject<UStaticMeshComponent>(Land);
-        View->SetupAttachment(Land->GetRootComponent());
-        View->SetMobility(EComponentMobility::Static);
-        View->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        View->SetCanEverAffectNavigation(false);
-        View->SetStaticMesh(Mesh);
-        View->SetCullDistance(Size.Z>=10. ? 82000.f : Size.Z>=5. ? 48000.f : 16500.f);
-        const FVector Ground=(Centre+FVector(0,0,Floor-.03))*100.;
-        View->SetRelativeTransform(FTransform(Facing,Ground-Facing.RotateVector(Pivot*Scale),Scale));
-        View->RegisterComponent();
+        Facade(Mesh,Centre+FVector(0,0,Floor-.03),Size,TurnHouse);
     }
+    Steps.FinishBuild();
     if(Stonework) Stonework->RegisterComponent();
     UE_LOG(LogTemp,Display,TEXT("Bellwater outposts: %d shared footprints, %d Provencal facades"),Index,LocalCount);
 }

@@ -81,3 +81,7 @@ Residents make fewer trips in bad weather and rest longer at night. Watch for th
 ### The wedding road
 
 At the bend below Brinefold, look for seven cloths across the road. Pass underneath and count the next seven. Each wears two rings, like the ones in the net beside Vey. The four lamps on the posts are dark even after sunset. When Vey remembers Lysa, turn around. The lights down the road are the first thing a returning traveller would see. The village keeps them burning after you leave.
+
+### Dyers’ Court
+
+Stand by Vey and look west for a wide staircase between two blue roofs. Walk up between the lamps and through the workshops. The court behind them is where the village dyes its wedding cloths. Look at the board on the blue vat before lighting the beacon, then come back after Vey remembers his wife. The court is an optional detour. The house doors along the road are closed.

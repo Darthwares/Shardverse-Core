@@ -7,6 +7,7 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$engine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 [[ -x "$editor" && -f Binaries/Mac/libUnrealEditor-Shardverse.dylib ]] || { echo 'Build Bellwater first.'; exit 1; }
 port=17879
+[[ ${1:-} != court ]] || port=17884
 [[ ${1:-} != homeward ]] || port=17883
 [[ ${1:-} != clearance ]] || port=17882
 [[ ${1:-} != fault ]] || port=17881
@@ -47,6 +48,24 @@ expectlog(){
  done
  echo "Missing '$2' in $logs/$1.log"; exit 1
 }
+if [[ ${1:-} == court ]]; then
+ launch host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCourtWalk
+ expectlog host "listening on port $port"
+ launch visitor 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellCourtWalk
+ expectlog visitor 'Dyers court visitor phase 4'
+ launch partner 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellCourtWalk -BellPartner
+ expectlog partner 'Dyers court visitor phase 4'
+ for i in {1..20}; do
+   if [[ $(grep -c 'Dyers court host phase 4' "$logs/host.log") == 2 ]]; then
+     grep 'Dyers court host' "$logs/host.log"
+     if grep -qE 'recovered player below shore|: Error:' "$logs"/*.log; then exit 1; fi
+     exit 0
+   fi
+   sleep 1
+ done
+ echo 'Both crossings must also finish on the host'
+ exit 1
+fi
 if [[ ${1:-} == clearance ]]; then
  launch ground '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCheckRoad
  expectlog ground 'Road clearance faults'
