@@ -51,3 +51,12 @@ The team sampled playback frames and read transcript passages across 20 Unreal v
 The [additional reference Short](https://www.youtube.com/shorts/Hp9fkcNomxw) was checked at 12 points with the transcript. Bellwater already uses roughness and normal textures. This pass adds softer sun settings, Fresnel control over the flood surface, warm emissive lantern glass and a fog budget. Two panning normals break up reflections. Planar captures, cloth transmission and projected caustics need their own comparisons. The Short supplies visual examples without Unreal timings.
 
 The [Blizzard layout reference](https://worldofwarcraft.blizzard.com/en-us/news/23841481) shows unit frames near the lower centre and leaves the horizon clear. Bellwater puts health and the selected target to either side of four abilities. The top-right objective stays separate. The artwork and implementation are independent.
+
+## A landmark players can read twice
+
+For a place that changes with the story, record the same view before and after the party acts. Show the cause in the world, preserve a clear route through it and check the return approach. The change should be visible with the HUD hidden. The Ropewalk uses a missing fishing float that returns to its cord when the party recovers a name. Other shards can choose a different visual consequence.
+
+* Environment review compares the two frames and a reverse view on a fresh checkout. Check plant bases at terrain joins and inspect silhouettes in fog.
+* Multiplayer review checks the existing shared state on a newly joined client, then inspects the visible change. Confirm the same collision with and without optional art.
+* Interface review checks whether the interaction hint, active objective and local clue can be read together. Clear a combat target and move in and out of conversation range.
+* Performance review compares a pass through the landmark with the same approach before the change. Report missing measurements separately from visual results.

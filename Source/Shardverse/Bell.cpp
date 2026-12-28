@@ -1,5 +1,6 @@
 #include "Bell.h"
 #include "WatchSchedule.h"
+#include "WestGate.h"
 #if !UE_BUILD_SHIPPING
 #include "AudioMixerBlueprintLibrary.h"
 #endif
@@ -114,8 +115,6 @@ void Village(UWorld *W)
     Land->SetRootComponent(Base);
     Base->SetMobility(EComponentMobility::Static);
     Base->RegisterComponent();
-    DressCoast(Land);
-    Market(Land);
     auto Box = [&](FVector P, FVector S, FLinearColor C, bool Hit = true) { auto* Part=Shape(Land, TEXT("Cube"), P, S, C, Hit);
         if(W->GetNetMode()!=NM_DedicatedServer && S.Y<10000)
             Part->SetMaterial(0,Finish(S.X==8000?TEXT("Meadow"):S.X==7100?TEXT("Lane"):S.Z==1100?TEXT("Pier"):C==Foam?TEXT("Block"):TEXT("Timber"))); };
@@ -138,6 +137,8 @@ void Village(UWorld *W)
         Terrain->SetCollisionProfileName(TEXT("BlockAll"));
         Terrain->RegisterComponent();
     }
+    DressCoast(Land);
+    Market(Land);
     for(double S:{-1.,1.})
         for(int K=0;K<5;K++)
             Shape(Land,TEXT("Cylinder"),{-740.+1520*K,S*635,166},{56,56,380},Clay,true)->SetVisibility(false);
@@ -158,6 +159,8 @@ void Village(UWorld *W)
         auto* Slab=Shape(Land,TEXT("Cube"),P,S,Foam,true);
         if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(TEXT("Reach")));
     };
+    for(double X:Gate::Rows) for(double Side:{-1.,1.})
+        Shape(Land,TEXT("Cylinder"),{X,Side*Gate::Span,220},{30,30,573},Clay,true)->SetVisibility(false);
     Apron({-2480,0,-51},{1870,515,106});
     Apron({-3150,1770,-54},{515,3050,110});
     Box({5760,0,-67},{485,410,134},Foam);
@@ -386,6 +389,11 @@ void ATideState::BeginPlay()
             for(int Y=1048;Y>=269;--Y) Test(-1160+Side,Y);
             for(int X=-1160;X<=-35;++X) Test(X,Coast::Ridge(X)+Side);
         }
+        // Through the Ropewalk and around the junction in both outside lanes.
+        for(double Lane:{-1.8,-1.,0.,1.,1.8}){
+            for(int X=-35;X<=-10;++X) Test(X,Lane);
+            for(int Y=0;Y<=40;++Y) Test(-31.5+Lane,Y);
+        }
         UE_LOG(LogTemp,Display,TEXT("Road clearance faults %d of %d"),Faults,Checks);
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){
@@ -491,6 +499,20 @@ void ATideState::BeginPlay()
     }
     if(GetNetMode()!=NM_DedicatedServer){
         StartWatch(Ruins);
+        auto* LastFloat=Shape(Memorial,TEXT("Sphere"),{Gate::Rows[2],0,Gate::Center(0)},
+            {39,39,Gate::LanternHeight},Gold);
+        LastFloat->SetMaterial(0,Finish(TEXT("Lantern")));
+        LastFloat->SetCastShadow(false);
+        for(double X:Gate::Rows){
+            auto* Light=NewObject<UPointLightComponent>(Ruins);
+            Light->SetupAttachment(Ruins->GetRootComponent());
+            Light->SetRelativeLocation({X,0,295});
+            Light->SetLightColor({1,.48,.16});
+            Light->SetAttenuationRadius(520);
+            Light->SetCastShadows(false);
+            Light->RegisterComponent();
+            Lanterns.Add(Light);
+        }
         // The owner of the well and the last ferryman occupy opposite shores.
         for(int I=0;I<2;I++){
             auto* Keeper=NewObject<USkeletalMeshComponent>(Ruins);
@@ -784,6 +806,25 @@ void ATidekeeper::Controls()
                     FScreenshotRequest::RequestScreenshot(true);
                     NextTest=Now+1.5;
                 }
+            }
+            ++SurveyStep;
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellGateSurvey"))){
+            if(SurveyStep>=10){ PC->ConsoleCommand(TEXT("quit")); return; }
+            const int Scene=SurveyStep/2;
+            if(SurveyStep%2==0){
+                const FVector Views[]={{-1220,0,140},{-2050,105,140},{-2050,105,140},{-3150,970,145},{-3840,0,160}};
+                S->Shards=3; S->Verdict=1; S->Names=Scene>=2?2:0; S->OnTide();
+                S->ClockOrigin=(Scene==1 || Scene==2?1450.:60.)-Now;
+                S->UpdateSky();
+                SetActorLocation(Views[Scene],false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(Scene==1 || Scene==2?3:-7,Scene==4?0:Scene==3?90:180,0));
+                NextTest=Now+(Scene?4.:12.);
+            }else{
+                UE_LOG(LogTemp,Display,TEXT("West gate view %d at %s memorial hidden %d"),Scene,*GetActorLocation().ToString(),S->Memorial->IsHidden());
+                FScreenshotRequest::RequestScreenshot(true);
+                NextTest=Now+1.4;
             }
             ++SurveyStep;
             return;
@@ -1597,6 +1638,13 @@ void ABellHUD::DrawHUD()
             Center(Road.Guide,TextGold,W/2,33);
         }
     }
+    const bool OnRopewalk=Gate::Inside(X,Here.Y);
+    if(OnRopewalk){
+        Place=TEXT("ROPEWALK");
+        Clue=GS->Names==2?TEXT("All fifteen floats are lit. On the last one, a small handprint in the soot."):
+            GS->Names==1?TEXT("Nera's knot is still here. Take her name back to the bell."):
+            TEXT("Fifteen knots, fourteen lights. Someone cut the glass from the last cord.");
+    }
     if(P->FocusUnit && P->FocusUnit->bWisp){
         const float Range=P->GetDistanceTo(P->FocusUnit.Get());
         Clue=FString::Printf(TEXT("Salt echo    %.1f m    /    Primary range    %d m"),Range/100.f,Tide::Book[P->School][0].Range/100);
@@ -1619,8 +1667,14 @@ void ABellHUD::DrawHUD()
     const bool Speaking=Available && GetWorld()->GetTimeSeconds()<P->SaidUntil;
     const int32 Speaker=Available && !Speaking?GS->FindResident(P):INDEX_NONE;
     if(Speaking) Clue=P->ResidentLine;
-    else if(Speaker!=INDEX_NONE) Clue=FString::Printf(TEXT("G    Speak to %s"),Neighbours[Speaker].Name);
-    if(Speaking || Speaker!=INDEX_NONE || !P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
+    else if(Speaker!=INDEX_NONE){
+        const auto Prompt=FString::Printf(TEXT("G    Speak to %s"),Neighbours[Speaker].Name);
+        if(OnRopewalk){
+            Rect(Back,W/2-89,H-174,178,25);
+            Center(Prompt,TextGold,W/2,H-170);
+        }else Clue=Prompt;
+    }
+    if(OnRopewalk || Speaking || Speaker!=INDEX_NONE || !P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
         float TW,TH;
         GetTextSize(Clue,TW,TH,Face);
         Rect(Back,(W-TW)/2-12,H-208,TW+24,TH+12);

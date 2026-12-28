@@ -357,6 +357,7 @@ void DressCoast(AActor* Land)
     for(double X:{12.,15.,18.}) Garden(2,X,-12,25);
     for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
     #include "WesternRoad.inl"
+    #include "GateGarden.inl"
     int32 Total=0, Clustered=0;
     for(auto& Batch:Batches){
         if(Batch.Value.IsEmpty()) continue;

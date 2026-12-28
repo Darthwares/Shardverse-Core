@@ -1,11 +1,23 @@
 #include "../Source/Shardverse/TideRules.h"
 #include <cassert>
+#include "../Source/Shardverse/WestGate.h"
 #include "../Source/Shardverse/Region.h"
 #include "../Source/Shardverse/RoadDirections.h"
 #include "../Source/Shardverse/WatchSchedule.h"
 using namespace Tide;
 int main()
 {
+    int empty=0, lights=0;
+    for(int row=0;row<3;++row){
+        assert(Gate::Inside(Gate::Rows[row],0));
+        for(int k=-2;k<=2;++k){
+            assert(Gate::Center(k)-Gate::LanternHeight*.5>295.);
+            assert(Gate::Center(k)==Gate::Center(-k));
+            if(Gate::Lost(row,k)) ++empty;
+            else ++lights;
+        }
+    }
+    assert(empty==1 && lights==14 && Gate::Lost(2,0));
     for(const auto& route:Coast::Rounds){
         auto previous=Coast::Watch(route,0.,0);
         bool dayOff=false,nightLit=false;

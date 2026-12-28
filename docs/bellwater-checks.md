@@ -92,3 +92,11 @@ The five views were also rendered from a fresh source export with only the engin
 ### Market performance after the watch changes
 
 The 1440×900 Balanced run **failed** both 33.33 ms limits. Across 1,700 frames the mean was 82.69 ms (12.1 fps), p95 frame time was 168.23 ms and GPU p95 was 34.87 ms. The first 200 measured frames had median frame and GPU times of 22.22 and 15.94 ms. At frames 1350–1549 the medians were 126.08 and 25.38 ms. macOS reported loginwindow as the foreground app during the capture. This run cannot isolate the cost of the new residents. Repeat with the game in focus before comparing it to the earlier market result. The profiler now prints medians in 200-frame windows on failure, with the full sample still used for the pass decision.
+
+## Ropewalk review
+
+Use the visual command with `-BellRoadSurvey -BellGateSurvey` in place of `-BellSurvey`. The standalone review stages five views. Look west from the edge of the market, compare the same night camera before and after speaking the name, check the north bend, then look east toward the market. The last rope must show a gap at first and a glass float after the memorial. The scripted change exercises the local visibility handler. It does not prove late-join rendering on a second machine.
+
+The environment reviewer caught buried roots on the seam, an exposed north apron and a greeting that hid the clue. Planting now samples the collision surface at construction, blue and brass posts mark the bend and the interaction prompt has its own line at the Ropewalk. The route test adds 335 capsule and grade checks in five lanes at the two approaches. Run `Tests/Journey.command clearance` on a dedicated server. The total is 9,374.
+
+Local outcome on UE 5.9, M4 Pro, Balanced at 1440×900. Both the equipped build and a fresh source export using local engine templates passed 9,374 clearance checks with zero soil trace misses. The equipped scene logged 50,161 instances and four optional forest variants. The export logged 46,451 instances and zero variants. Visual review of five frames each confirmed the restored light, north posts and reverse approach. The distant grass bank remains sparse, especially in the export. The dedicated sweep tests ground and capsule clearance only. Foreground performance, concurrent interaction prompts and late-join visuals remain untested for this pass.
