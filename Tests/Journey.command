@@ -56,6 +56,7 @@ if [[ ${1:-} == clearance ]]; then
  fi
  grep -q "Ridge hull verification passed" "$logs/ground.log"
  grep -q "Orchard clearance faults 0 of 240" "$logs/ground.log"
+ grep -q "Brinefold clearance faults 0 of 111" "$logs/ground.log"
  grep -q 'Road clearance faults 0 of 9374' "$logs/ground.log"
  exit 0
 fi

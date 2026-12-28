@@ -155,3 +155,11 @@ Open CharacterStudio in voice mode. Select the saved performance and its matchin
 For a full fitting, select the performance and the reviewed BP_Nera together instead. This invokes the engine’s MetaHuman Performance exporter with the original audio and an editable Control Rig. The scene goes under Performances/Nera/Scenes. The script leaves head movement to the body. Frame the actor in the actual scene, check lip seals at normal speed and then advance one frame at a time. Inspect eyelids, teeth, cheeks and the neck seam from both the conversation camera and the gameplay camera. Record the result before enabling the actor. An existing destination stops the export.
 
 The settings follow the installed MetaHuman Animator plugin’s Content/Python/export_performance.py. The separate [Creator Core Data installation](https://dev.epicgames.com/documentation/metahuman/getting-started-with-metahuman-creator-in-unreal-engine) is still required for authoring Nera.
+
+### Brinefold wedding cloths
+
+The blue and madder cloths use an original pleated mesh and two stitched ring patterns. Both distributions use the same assets. A fold runs down each panel with a separate phase per instance. The top seam stays fixed to the brass rail. The displacement is bounded to 30 cm and stops at 67 metres. The four lamps use the first signal fire's visibility, with no new replicated field, shadow light or ticking actor.
+
+To change the design, run [VowCloth.mjs](../Tools/VowCloth.mjs) in a private scratch directory with @gltf-transform/core 4.5.1. Stage the resulting GLB and both TGAs in a fresh /tmp/BellwaterVows directory. In the Unreal editor run [VowImport.py](../Tools/VowImport.py) followed by [VowMaterial.py](../Tools/VowMaterial.py). These are rebuild operations and replace the corresponding generated artwork. The mesh must hang from its top edge at local Z zero. The material uses the vertical UV as distance from the seam.
+
+Test with Tests/SlopeSurvey.command yard. Inspect both sides of the cloths and the shadows on the road. Check the morning approach, the net yard in rain and the view back from Vey at dusk. The material must support both instanced meshes and Nanite. A missing Nanite usage flag on the first render showed why the colour of the cloth alone cannot confirm a successful import.

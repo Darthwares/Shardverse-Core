@@ -77,3 +77,7 @@ The public checkout contains the converted assets. Raw source files for reimport
 Walk west from the market to meet Pell, the rope maker. Dara walks the other end of the street. Look for Nessa at the nets, Siv near the register and Ansel on high ground. Approach within 3.2 metres with a clear view, clear your target with Escape and press G to speak. Their replies change after the choice at the bell and as the beacon fires spread. These conversations are local to the listener. E still advances the shared story.
 
 Residents make fewer trips in bad weather and rest longer at night. Watch for the hand lamps as the beacons answer. Listen for the shore at the eastern end of the street. Flooding carries that sound into the market. A successful ring and the three signal fires have distinct bell pitches. The sound occurs when the event happens and does not replay on joining.
+
+### The wedding road
+
+At the bend below Brinefold, look for seven cloths across the road. Pass underneath and count the next seven. Each wears two rings, like the ones in the net beside Vey. The four lamps on the posts are dark even after sunset. When Vey remembers Lysa, turn around. The lights down the road are the first thing a returning traveller would see. The village keeps them burning after you leave.

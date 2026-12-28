@@ -3,17 +3,19 @@ from pathlib import Path
 import math
 import re
 import struct
+import subprocess
 import sys
 
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
+yard = len(sys.argv)>4 and sys.argv[4]=="yard"
 orchard = len(sys.argv)>4 and sys.argv[4]=="orchard"
 weather = len(sys.argv)>4 and sys.argv[4]=="weather"
 data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
 if not re.search(r"Bellwater terrain " + material + r"\s", data):
     sys.exit("Missing expected material " + material)
-if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|Ropewalk soil misses [1-9]", data, re.I):
+if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|M_Vow.*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
     sys.exit("Check renderer errors and soil traces in " + str(log))
 if profile in ("balanced", "economy"):
     startup = data.partition("Bellwater terrain ")[0]
@@ -35,6 +37,13 @@ if orchard:
             sys.exit("Orchard route drift")
     if float(stops[-1][3])-float(stops[0][3])<1800 or stops[-1][1:3]!=stops[-2][1:3]:
         sys.exit("Orchard ascent or paired camera failure")
+elif yard:
+    if "Bellwater daylight cubemap active" not in data:
+        sys.exit("Daylight cubemap unavailable")
+    places = ["Bend", "First cord", "Net yard", "Vey", "Dark lamps", "Lit lamps"]
+    hours = [8, 14, 11, 14, 19.5, 19.5]
+    if "Brinefold wedding cloths 7 indigo 7 madder" not in data:
+        sys.exit("Missing wedding cloth batches")
 elif weather:
     places = ["Ridge gauge"]*2 + ["Ropewalk"]*2 + ["Brinefold"]*2 + ["Ridge gauge"]
     hours = [8, 11, 8, 11, 8, 11, 8]
@@ -47,7 +56,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
-kind = "Orchard" if orchard else "Weather" if weather else "Slope"
+kind = "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
@@ -90,6 +99,7 @@ events = re.findall(pattern + r'|Tracing Screenshot "(ScreenShot\d+)"', data)
 if len(events) != 2*len(places):
     sys.exit("Expected matching view and capture pairs")
 seen = set()
+captures = []
 for i, name in enumerate(places):
     shot = events[2*i+1][-1]
     if orchard:
@@ -111,4 +121,7 @@ for i, name in enumerate(places):
     if (header[:8] != b"\x89PNG\r\n\x1a\n" or header[16:24] != struct.pack(">II", 1440, 900)
             or end != b"IEND\xaeB\x60\x82"):
         sys.exit("Unexpected or incomplete screenshot " + str(image))
+    captures.append(image)
     print(name, image)
+if yard:
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[-2:]], check=True)

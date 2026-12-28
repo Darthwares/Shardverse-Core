@@ -31,6 +31,17 @@ void BuildStation(AActor* Land,AActor* Fire,FVector Location,int Index)
     for(int J=0;J<Watcher->GetNumMaterials();++J)
         if(auto* Dye=Watcher->CreateDynamicMaterialInstance(J))
             Dye->SetVectorParameterValue(TEXT("Paint Tint"),J?Gold:Index==0?Teal:Index==1?Clay:Ink);
+    // Use the same replicated state as Vey's gauge, including on a late join.
+    if(Index==0) for(double Y:Brinefold::Rows){
+        const Brinefold::FCord Cord(Y);
+        for(double Side:{-1.,1.}){
+            auto* Wick=Shape(Fire,TEXT("Sphere"),Cord.Lamp(Side),{41,41,54},Gold);
+            Wick->SetMaterial(0,Finish(TEXT("Lantern")));
+            Wick->SetCastShadow(false);
+            Wick->SetCullDistance(16000);
+            Wick->ComponentTags.Add(TEXT("VowLamp"));
+        }
+    }
     // The market keeps a smaller light for each answering tower.
     for(double Side:{-1.,1.}){
         auto* Answer=Ornament(Fire,TEXT("Echo"),{3895.,Side*438.,515.+Index*112.});
@@ -118,6 +129,9 @@ FRoadStory SignalStory(const ATideState* State,FVector Here,double Yaw)
             R.Clue=Stories[Stage];
         }
     }
+    if(Here.Y>113300 && Here.Y<114750 && FMath::Abs(Here.X-100*Coast::Strand(.01*Here.Y))<740)
+        R.Clue=Stage?TEXT("Four lamps for Lysa. From the bend, they look like windows in a house.") :
+            TEXT("Fourteen wedding cloths. The same two rings are stitched into every one.");
     // A player can read the register in reverse by travelling back. These
     // are physical observations, independent of the order of guild progress.
     constexpr const TCHAR* Places[]={
@@ -156,4 +170,21 @@ FRoadStory SignalStory(const ATideState* State,FVector Here,double Yaw)
             TEXT("Cold glass. An inscription on the post reads, 'The shore must answer first.'");
     }
     return R;
+}
+
+
+// Shared by the network observer and by the matched dusk shots.
+bool CheckVowLamps(ATideState* State,bool Lit)
+{
+    if(State->SignalFires.Num()!=3) return false;
+    auto* Fire=State->SignalFires[0].Get();
+    if(!IsValid(Fire) || Fire->IsHidden()==Lit) return false;
+    const auto Lamps=Fire->GetComponentsByTag(UStaticMeshComponent::StaticClass(),TEXT("VowLamp"));
+    auto* Amber=Finish(TEXT("Lantern"));
+    if(!Amber || Lamps.Num()!=4) return false;
+    for(auto* Component:Lamps){
+        auto* Lamp=CastChecked<UStaticMeshComponent>(Component);
+        if(!Lamp->IsRegistered() || !Lamp->GetStaticMesh() || Lamp->GetMaterial(0)!=Amber) return false;
+    }
+    return true;
 }

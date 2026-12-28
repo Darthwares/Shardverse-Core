@@ -50,6 +50,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
+#include "Engine/TextureCube.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -415,6 +416,11 @@ void ATideState::BeginPlay()
         for(double Lane:{-.75,0.,.75})
             for(int X=-48;X>=-127;--X) Test(X,Coast::Orchard::Row+Lane);
         UE_LOG(LogTemp,Display,TEXT("Orchard clearance faults %d of %d"),Faults-MainFaults,Checks-MainChecks);
+        const int BeforeYard=Faults;
+        const int CountBeforeYard=Checks;
+        for(double Lane:{-1.5,0.,1.5})
+            for(int Y=1120;Y<=1156;++Y) Test(Coast::Strand(Y)+Lane,Y);
+        UE_LOG(LogTemp,Display,TEXT("Brinefold clearance faults %d of %d"),Faults-BeforeYard,Checks-CountBeforeYard);
         UE_LOG(LogTemp,Display,TEXT("Road clearance faults %d of %d"),MainFaults,MainChecks);
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){
@@ -446,6 +452,15 @@ void ATideState::BeginPlay()
                     Dome=Mesh->CreateDynamicMaterialInstance(0);
         Sky=W->SpawnActor<ASkyLight>();
         Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+        // The first scene capture can precede the sky material on a cold launch.
+        // Keep incident sky light stable, then tint it with the shared weather.
+        if(auto* Daylight=LoadObject<UTextureCube>(nullptr,TEXT("/Engine/MapTemplates/Sky/DaylightAmbientCubemap"))){
+            auto* Fill=Sky->GetLightComponent();
+            Fill->SourceType=SLS_SpecifiedCubemap;
+            Fill->SetCubemap(Daylight);
+            Fill->SetLowerHemisphereColor(FLinearColor(.038,.032,.023));
+            UE_LOG(LogTemp,Display,TEXT("Bellwater daylight cubemap active"));
+        }
         // GameState is hidden by default. Local light and rain components need a visible owner.
         auto* Atmosphere=W->SpawnActor<AActor>();
         for(int Side:{-1,1})for(int I=Side>0?3:12;I<72;I+=19){
@@ -491,7 +506,7 @@ void ATideState::BeginPlay()
         RainTimer.bMaxOncePerFrame=true;
         W->GetTimerManager().SetTimer(Drizzle,this,&ATideState::ShowRain,1.f/60,RainTimer);
         UpdateSky();
-        Sky->GetLightComponent()->RecaptureSky();
+        if(!Sky->GetLightComponent()->Cubemap) Sky->GetLightComponent()->RecaptureSky();
         FTimerHandle Handle;
         W->GetTimerManager().SetTimer(Handle,this,&ATideState::UpdateSky,.5f,true);
     }
@@ -783,7 +798,8 @@ void ATidekeeper::Controls()
             if(S->Signals==Expected && S->SignalFires.Num()==3){
                 for(int I=0;I<3;++I)
                     if(S->SignalFires[I]->IsHidden()!=(I>=Expected)) return;
-                UE_LOG(LogTemp,Display,TEXT("Observed %d signal lights"),Expected);
+                if(!CheckVowLamps(S,Expected>0)) return;
+                UE_LOG(LogTemp,Display,TEXT("Observed %d signal lights with four Brinefold lamps"),Expected);
                 SurveyStep=-1;
             }
             return;
@@ -901,14 +917,15 @@ void ATidekeeper::Controls()
             ++SurveyStep;
             return;
         }
-        if(FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+        const bool bYard=FParse::Param(FCommandLine::Get(),TEXT("BellYardSurvey"));
+        if(bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
             struct FSlopeView {
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
                 int Signals;
             };
             // Metres on the actual trails. Keep the pawn, collision, spring arm and HUD active.
-            static const FSlopeView Views[]={
+            static const FSlopeView Slopes[]={
                 {TEXT("North fork"),Coast::Strand(1097),1097,-6,165,8.5,1},
                 {TEXT("Brinefold approach"),Coast::Strand(1138),1138,-5,128,14,0},
                 {TEXT("Western ridge"),-735,Coast::Fork(-735),8,168,13.5,1},
@@ -916,8 +933,17 @@ void ATidekeeper::Controls()
                 {TEXT("Low hill angle"),-695,Coast::Ridge(-695),7,171,8,3},
                 {TEXT("Ridge squall"),-1160,693,0,-74,11,2}
             };
+            static const FSlopeView Yard[]={
+                {TEXT("Bend"),Coast::Strand(1128),1128,0,128,8,0},
+                {TEXT("First cord"),Coast::Strand(1138),1138,4,128,14,0},
+                {TEXT("Net yard"),Coast::Strand(1145),1145,2,128,11,0},
+                {TEXT("Vey"),Coast::Strand(1156),1156,-6,105,14,0},
+                {TEXT("Dark lamps"),Coast::Strand(1156),1156,3,-51,19.5,0},
+                {TEXT("Lit lamps"),Coast::Strand(1156),1156,3,-51,19.5,1}
+            };
+            const auto Views=bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
             const int Scene=SurveyStep/2;
-            if(Scene>=int(UE_ARRAY_COUNT(Views))){ PC->ConsoleCommand(TEXT("quit")); return; }
+            if(Scene>=Views.Num()){ PC->ConsoleCommand(TEXT("quit")); return; }
             const auto& View=Views[Scene];
             if(SurveyStep%2==0){
                 S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=View.Signals; S->OnTide();
@@ -930,7 +956,10 @@ void ATidekeeper::Controls()
                 NextTest=Now+Settle;
             }else{
                 const auto Climate=Coast::Climate(S->ClockOrigin+Now);
-                UE_LOG(LogTemp,Display,TEXT("Slope survey %d %s at %s hour %.2f storm %.2f grounded %d"),
+                if(bYard && !CheckVowLamps(S,View.Signals>0))
+                    UE_LOG(LogTemp,Error,TEXT("Brinefold lamp state failed"));
+                UE_LOG(LogTemp,Display,TEXT("%s survey %d %s at %s hour %.2f storm %.2f grounded %d"),
+                    bYard?TEXT("Yard"):TEXT("Slope"),
                     Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
                     GetCharacterMovement()->IsMovingOnGround());
                 FScreenshotRequest::RequestScreenshot(true);
