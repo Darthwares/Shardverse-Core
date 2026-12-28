@@ -6,6 +6,7 @@ source Config/ShardGraphics.zsh
 case "${1:-slopes}" in
  slopes) survey=-BellSlopeSurvey ;;
  weather) survey=-BellWeatherSurvey ;;
+ watch) survey=-BellWatchWalk ;;
  orchard) survey=-BellOrchardSurvey ;;
  coast) survey=-BellCoastSurvey ;;
  register) survey=-BellRegisterSurvey ;;
@@ -14,7 +15,7 @@ case "${1:-slopes}" in
  doors) survey=-BellDoorSurvey ;;
  walk) survey=-BellStairWalk ;;
  yard) survey=-BellYardSurvey ;;
- *) echo 'Use slopes, orchard, yard, doors, coast, register, mend, ferry, walk or weather.'; exit 2 ;;
+ *) echo 'Use slopes, watch, orchard, yard, doors, coast, register, mend, ferry, walk or weather.'; exit 2 ;;
 esac
 root="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$root/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"

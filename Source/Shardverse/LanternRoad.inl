@@ -33,7 +33,23 @@ void BuildStation(AActor* Land,AActor* Fire,FVector Location,int Index)
             Dye->SetVectorParameterValue(TEXT("Paint Tint"),J?Gold:Index==0?Teal:Index==1?Clay:Ink);
     // Use the same replicated state as Vey's gauge, including on a late join.
     if(Index==1) Fold::Illuminate(Fire);
-    if(Index==2) Needle::Answer(Fire);
+    if(Index==2){
+        Needle::Answer(Fire);
+        // Keep the fifteen lenses in one batch on the replicated signal's
+        // local presentation actor. They need no additional point lights.
+        auto* Glass=NewObject<UInstancedStaticMeshComponent>(Fire,TEXT("NameLights"));
+        Glass->SetupAttachment(Fire->GetRootComponent());
+        Glass->SetMobility(EComponentMobility::Static);
+        Glass->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere")));
+        Glass->SetMaterial(0,Finish(TEXT("Lantern")));
+        Glass->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Glass->SetCanEverAffectNavigation(false);
+        Glass->SetCastShadow(false);
+        Glass->SetCullDistances(13000,16000);
+        for(int Span=0;Span<3;++Span) for(int K=-2;K<=2;++K)
+            Glass->AddInstance(FTransform(FRotator::ZeroRotator,WatchRail(Span)+FVector(K*68,48,0),FVector(.28,.17,.45)));
+        Glass->RegisterComponent();
+    }
     if(Index==0) Thresholds::WaxName(Fire);
     if(Index==0) for(double Y:Brinefold::Rows){
         const Brinefold::FCord Cord(Y);
@@ -94,7 +110,7 @@ FRoadStory SignalStory(const ATideState* State,FVector Here,double Yaw)
     constexpr const TCHAR* Stories[]={
         TEXT("Vey   /   My wife gave me two rings. One to wear, one to sew into a net if I forgot her."),
         TEXT("Tomas   /   The register says 'lost at sea'. I wrote it. She was standing right beside me."),
-        TEXT("Sen   /   Look at the salt on the tower. The sea was up here when we made that bargain.")};
+        TEXT("Sen   /   See the fifteen dark panes? We promised the sea a name for every light.")};
     constexpr const TCHAR* Replies[]={
         TEXT("Vey   /   There. Lysa. Take her ring to the clerk at Widow's Fold."),
         TEXT("Tomas   /   I struck out her death. Ask Sen how high the water rose that night."),

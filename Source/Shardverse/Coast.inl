@@ -7,6 +7,14 @@
 #include "Fold.inl"
 #include "Needle.inl"
 
+// One rail per span of the High Watch curtain. The middle row rises
+// above the other two. Both the cast cases and the glass use these anchors.
+FVector WatchRail(int Span){
+    constexpr double Bays[]={-10.,-4.,1.};
+    const double X=Outposts[0].X+Bays[Span],Y=Outposts[0].Y-15.;
+    return FVector(X,Y+1.07,SettlementGround(X,Y)+(Span==1?3.38:2.76))*100.;
+}
+
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
 {
@@ -309,6 +317,11 @@ void DressCoast(AActor* Land)
             Plant(K%4==0 ? Fern : K%3==0 ? Iris : Poppy,Ground(Site,A,B,-.035),Rand(.29,.65));
         }
     };
+    if(auto* Rails=Scatter(TEXT("/Game/Bellwater/Watch/NameRail/StaticMeshes/NameRail"))){
+        Rails->SetCullDistances(13000,16000);
+        for(int Span=0;Span<3;++Span)
+            Batches.FindChecked(Rails).Emplace(FRotator(0,90,0),WatchRail(Span),FVector::OneVector);
+    }else UE_LOG(LogTemp,Error,TEXT("Missing High Watch name rails"));
     // High Watch. Raised tide marks and broken standards face the road.
     for(double X:{-13.,9.}){
         Lantern(0,X,-9.4,262);
@@ -322,10 +335,23 @@ void DressCoast(AActor* Land)
             Put(0,Mast+FVector(Side*39,14,620-H+20),{68,4,9},Brass);
         }
     }
+    // The families leave flowers under each rail. Keep the two gaps
+    // open, and keep this planting independent of the other villages.
+    FRandomStream Offerings(817);
     for(int K=0;K<5;K++){
-        double X=-9.+K*2.4;
+        constexpr double Banks[]={-10.7,-9.4,-4.7,-3.6,1.2};
+        const double X=Banks[K];
         Plant(Moss?Moss:Stone,Ground(0,X,-12.6,-.25),Moss?1.2:8.);
-        Plant(Bush,Ground(0,X,-11.4,-.09),.8);
+        Plant(K%2?Fern:Bush,Ground(0,X,-11.95,-.09),.43+.08*K);
+        for(int J=0;J<13;++J){
+            auto* Flowers=J%5==0?Fern:K==2 || K==3?Poppy:Iris;
+            if(!Flowers) continue;
+            const double U=X+Offerings.FRandRange(-.89,.89);
+            const double V=-11.5+Offerings.FRandRange(-.44,1.06);
+            const double Scale=Offerings.FRandRange(.23,.57);
+            Batches.FindChecked(Flowers).Emplace(FRotator(0,Offerings.FRandRange(0,360),0),
+                Ground(0,U,V,-.045),FVector(Scale));
+        }
     }
     for(double X:{-16.,-14.9,-13.8}) Cask(0,X,10);
     for(double X:{-21.,12.,16.}) Garden(0,X,-12,18);

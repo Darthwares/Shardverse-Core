@@ -121,3 +121,7 @@ At Kin Orchard, pass the first pair of lamps and turn toward Brinefold. Look for
 ### Finding High Watch in clear weather
 
 Walk south from Widow’s Fold. The paired wheel tracks cross the high ground and disappear into the paving by the gate. Look for a break in the pines behind the curtain wall. The stripped mill stands against the bare channel. Follow the brass rings to Sen and compare the height of the last ring with the roof across the road.
+
+### The fifteen panes
+
+Stand a few paces north of Sen at dusk. Three narrow roofs shelter fifteen dark lanterns on the wall. The flowers below the middle roof are a different colour. With the register corrected and two signals burning, face the wall and press **E** beside Sen. Count the panes again. A friend arriving after the bell should see the same lights. Turn north to follow the tracks back to the Fold.

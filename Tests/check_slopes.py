@@ -15,6 +15,7 @@ mend = len(sys.argv)>4 and sys.argv[4]=="mend"
 ferry = len(sys.argv)>4 and sys.argv[4]=="ferry"
 doors = len(sys.argv)>4 and sys.argv[4]=="doors"
 yard = len(sys.argv)>4 and sys.argv[4]=="yard"
+watch_walk = len(sys.argv)>4 and sys.argv[4]=="watch"
 orchard = len(sys.argv)>4 and sys.argv[4]=="orchard"
 weather = len(sys.argv)>4 and sys.argv[4]=="weather"
 data = log.read_text(errors="replace")
@@ -64,7 +65,16 @@ if walk:
             sys.exit("Missing stair walk image")
         print("Passage", image)
     sys.exit(0)
-if orchard:
+if watch_walk:
+    places = ["Pass", "Houses", "Sen", "Answer", "Curtain", "Return", "North"]
+    hours = [9, 9, 19.5, 19.5, 9, 9, 11]
+    route = re.findall(r"Watch survey .*? at X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)", data)
+    if len(route) != len(places) or route[2]!=route[3] or route[4]!=route[5]:
+        sys.exit("Watch route incomplete or paired views drifted")
+    for (x, y, z), target in zip(route, [334,291,271,271,264,264,298]):
+        if abs(float(y)-100*target)>115 or abs(float(x)+116000)>120:
+            sys.exit("Watch route missed " + str(target))
+elif orchard:
     places = ["Fork", "First pair", "Mid-climb", "Dark glass", "Memorial"]
     stops = re.findall(r"Orchard stop (\d) at X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) names (\d) grounded 1", data)
     if [s[0] for s in stops] != list("12345") or [s[-1] for s in stops] != list("11112"):
@@ -114,7 +124,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall", "Quiet hives", "Goldwings", "Down to the nets"]
     hours = [8.5, 14, 13.5, 9, 8, 11, 8, 8, 14]
-kind = "Coast" if coast else "Register" if book else "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
+kind = "Watch" if watch_walk else "Coast" if coast else "Register" if book else "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 pools = re.findall(r"Understory pool 25 tiles mesh (\S+)", data)
@@ -189,6 +199,8 @@ for i, name in enumerate(places):
         sys.exit("Unexpected or incomplete screenshot " + str(image))
     captures.append(image)
     print(name, image)
+if watch_walk:
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[2:4], "watch"], check=True)
 if kind == "Slope":
     subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[6:8], "hives"], check=True)
 if coast:

@@ -221,3 +221,9 @@ To rebuild, run [Skep.mjs](../Tools/Skep.mjs) from an empty directory at `/tmp/B
 Use the exposed channel behind Sen as the sightline from the north. Four broken ledges follow the slope on either side. These reuse rock_07 with the regional collision component. Each new pine trunk clears the transformed bounds of the ledges by 45 cm. Low scree and heath share the regional batches and run only on clients. Preserve the road and tower clearance if the hull changes.
 
 The high pass and the road from Widow’s Fold carry wagon tracks about 1.72 m apart. Moss grows back between the wheels and washes interrupt the paving. The yard at each end keeps its full surface. RoadMask.cpp bakes this into the existing grayscale sample, so both profiles pay the same texture lookup cost as before. Keep RoadCoverage intact for plant exclusion. The worn patches still belong to the road.
+
+## The fifteen panes at High Watch
+
+[WatchLights.mjs](../Tools/WatchLights.mjs) makes one bay of five lanterns, with cedar brackets, a pitched cap, enamel panels, brass hoods and dark glass. Run it in `/tmp/BellwaterLights` with `@gltf-transform/core` available to Node. [WatchLights.py](../Tools/WatchLights.py) imports the GLB after SkepImport.py. The 2,540-triangle Nanite mesh uses the existing woven skep atlas. Keep the front facing +X, with centres 68 cm apart and the outer surface of the cold lens 49.5 cm from the origin. The case and the hot glass use the same three anchors in Coast.inl.
+
+The static wall carries three cases. The local presentation of the last signal carries all fifteen emissive inserts in one instanced mesh with no shadow, collision or new point lights. Both batches cull at 160 metres. The dedicated server owns the existing signal state and skips both batches. Preserve the centred sightline between the rails and keep each roof clear of the parapet.

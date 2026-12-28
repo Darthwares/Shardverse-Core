@@ -952,6 +952,7 @@ void ATidekeeper::Controls()
         const double Now=GetWorld()->GetTimeSeconds();
         if(!S || Now<NextTest) return;
         #include "OrchardWalk.inl"
+        #include "WatchWalk.inl"
         #include "StepWalk.inl"
         if(FParse::Param(FCommandLine::Get(),TEXT("BellWatchReview"))){
             if(SurveyStep>=16){ PC->ConsoleCommand(TEXT("quit")); return; }

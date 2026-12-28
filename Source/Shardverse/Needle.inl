@@ -36,6 +36,9 @@ bool Check(ATideState* State,bool Lit){
     if(State->SignalFires.Num()!=3) return false;
     auto* Fire=State->SignalFires[2].Get();
     if(!IsValid(Fire) || Fire->IsHidden()==Lit) return false;
+    auto* Glass=Fire->FindComponentByClass<UInstancedStaticMeshComponent>();
+    if(!Glass || !Glass->IsRegistered() || Glass->GetInstanceCount()!=15 ||
+       !Glass->GetStaticMesh() || Glass->GetMaterial(0)!=Finish(TEXT("Lantern"))) return false;
     const auto Lamps=Fire->GetComponentsByTag(UStaticMeshComponent::StaticClass(),TEXT("NeedleBeacon"));
     if(Lamps.Num()!=2) return false;
     for(auto* Part:Lamps){

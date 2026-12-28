@@ -22,15 +22,40 @@ func readFrame(_ path: String) -> [UInt8] {
     return rgba
 }
 
+let watch = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "watch"
 let hives = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "hives"
 let checkWax = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "wax"
 let fish = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "fish"
 let book = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "register"
 let desk = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "desk"
 let needle = CommandLine.arguments.count == 6 && CommandLine.arguments[5] == "needle"
-guard CommandLine.arguments.count == 3 || needle || hives || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
+guard CommandLine.arguments.count == 3 || needle || watch || hives || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
 let before = readFrame(CommandLine.arguments[1])
 let after = readFrame(CommandLine.arguments[2])
+if watch {
+    // Separate the three spans and count distinct bright cores rather
+    // than accepting an exposure change across the whole courtyard.
+    for span in [105..<440, 440..<685, 685..<996] {
+        var centres: [Int] = []
+        var run = 0
+        for x in span {
+            var bright = 0
+            for y in 260..<565 {
+                let i = 4*(y*1440+x)
+                if after[i] > 220 && after[i+1] > 155 &&
+                   Int(after[i+1]) - Int(before[i+1]) > 85 { bright += 1 }
+            }
+            if bright >= 7 { run += 1; continue }
+            if run >= 7 { centres.append(x - run/2) }
+            run = 0
+        }
+        print("High Watch lamp centres", centres)
+        guard centres.count == 5 && zip(centres, centres.dropFirst()).allSatisfy({
+            (27...47).contains($1 - $0)
+        }) else { print("Missing or merged High Watch lamps"); exit(1) }
+    }
+    exit(0)
+}
 if hives {
     // Each hive needs its own cluster of warm points, away from the HUD and nameplate.
     for (cx, cy) in [(402,470), (720,382), (1038,305)] {
