@@ -6,6 +6,7 @@ import sys
 
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
+weather = len(sys.argv)>4 and sys.argv[4]=="weather"
 data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
 if not re.search(r"Bellwater terrain " + material + r"\s", data):
@@ -14,18 +15,28 @@ if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|Ropewalk soi
     sys.exit("Check renderer errors and soil traces in " + str(log))
 if not re.search(r"Ridge collision instances [1-9]\d*", data):
     sys.exit("No ridge collision")
-events = re.findall(r'Slope survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
-places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
-          "Low hill angle", "Ridge squall"]
-hours = [8.5, 14, 13.5, 9, 8, 11]
+if weather:
+    places = ["Ridge gauge"]*2 + ["Ropewalk"]*2 + ["Brinefold"]*2 + ["Ridge gauge"]
+    hours = [8, 11, 8, 11, 8, 11, 8]
+    expected = "1050" if profile == "economy" else "1800"
+    if re.findall(r"Bellwater rain upload (\d+)", data) != [expected]:
+        sys.exit("Expected one rain batch for this profile")
+    if re.findall(r"Weather survey .*?rain (\d) passed 1", data) != list("0101010"):
+        sys.exit("Weather visibility check failed")
+else:
+    places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
+              "Low hill angle", "Ridge squall"]
+    hours = [8.5, 14, 13.5, 9, 8, 11]
+kind = "Weather" if weather else "Slope"
+events = re.findall(kind + r' survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
 if len(events) != 2*len(places):
-    sys.exit("Expected six view and capture pairs")
+    sys.exit("Expected matching view and capture pairs")
 seen = set()
 for i, name in enumerate(places):
     index, place, hour, storm, grounded, _ = events[2*i]
     shot = events[2*i+1][-1]
     if (index != str(i) or place != name or grounded != "1" or
-            abs(float(hour)-hours[i]) > .05 or (float(storm) > .75) != (i == 5)):
+            abs(float(hour)-hours[i]) > .05 or (float(storm) > .75) != (hours[i] == 11)):
         sys.exit("Unexpected location, weather or footing for " + name)
     if not shot or shot in seen:
         sys.exit("Missing or duplicate capture for " + name)

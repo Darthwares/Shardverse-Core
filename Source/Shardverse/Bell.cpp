@@ -106,7 +106,7 @@ UMaterialInterface* Finish(const TCHAR* Name)
 }
 #include "Coast.inl"
 #include "LanternRoad.inl"
-void Village(UWorld *W)
+void Village(UWorld *W,ATideState* State)
 {
     FActorSpawnParameters Params;
     Params.Name=TEXT("BellwaterTerrain");
@@ -118,11 +118,14 @@ void Village(UWorld *W)
     Base->RegisterComponent();
     auto Box = [&](FVector P, FVector S, FLinearColor C, bool Hit = true) { auto* Part=Shape(Land, TEXT("Cube"), P, S, C, Hit);
         if(W->GetNetMode()!=NM_DedicatedServer && S.Y<10000)
-            Part->SetMaterial(0,Finish(S.X==8000?TEXT("Meadow"):S.X==7100?TEXT("Lane"):S.Z==1100?TEXT("Pier"):C==Foam?TEXT("Block"):TEXT("Timber"))); };
+            Part->SetMaterial(0,S.X==7100?State->WetLane.Get():Finish(S.X==8000?TEXT("Meadow"):S.Z==1100?TEXT("Pier"):C==Foam?TEXT("Block"):TEXT("Timber"))); };
     const bool Economy=FPlatformMisc::GetEnvironmentVariable(TEXT("SHARD_QUALITY"))==TEXT("economy");
     const TCHAR* GroundFinish=Economy?TEXT("ReachEconomy"):TEXT("Reach");
-    if(W->GetNetMode()!=NM_DedicatedServer)
+    if(W->GetNetMode()!=NM_DedicatedServer){
+        State->Soil=UMaterialInstanceDynamic::Create(Finish(GroundFinish),Land);
+        State->WetLane=UMaterialInstanceDynamic::Create(Finish(TEXT("Lane")),Land);
         UE_LOG(LogTemp,Display,TEXT("Bellwater terrain %s"),GroundFinish);
+    }
     for(const TCHAR* Name:{TEXT("Headland"),TEXT("Reach")}){
         const FString Path=FString::Printf(TEXT("/Game/Bellwater/%s/StaticMeshes/%s"),Name,Name);
         auto* Terrain=NewObject<UStaticMeshComponent>(Land,FName(Name));
@@ -137,7 +140,7 @@ void Village(UWorld *W)
 #endif
         Terrain->SetStaticMesh(Surface);
         if(W->GetNetMode()!=NM_DedicatedServer)
-            Terrain->SetMaterial(0,Finish(GroundFinish));
+            Terrain->SetMaterial(0,State->Soil.Get());
         Terrain->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         Terrain->SetCollisionProfileName(TEXT("BlockAll"));
         Terrain->RegisterComponent();
@@ -162,7 +165,7 @@ void Village(UWorld *W)
     // meshes meet. A continuous stone apron gives the road real collision.
     auto Apron=[&](FVector P,FVector S){
         auto* Slab=Shape(Land,TEXT("Cube"),P,S,Foam,true);
-        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,Finish(GroundFinish));
+        if(W->GetNetMode()!=NM_DedicatedServer) Slab->SetMaterial(0,State->Soil.Get());
     };
     for(double X:Gate::Rows) for(double Side:{-1.,1.})
         Shape(Land,TEXT("Cylinder"),{X,Side*Gate::Span,220},{30,30,573},Clay,true)->SetVisibility(false);
@@ -199,46 +202,51 @@ void ATideState::UpdateSky()
     const FRotator Angle(-FMath::Max(4.,FMath::Abs(C.Light)*52),-123+(C.Hour-8)*12,0);
     // Small angular changes invalidate the directional shadow cache.
     if(!Sun->GetActorRotation().Equals(Angle,.32)) Sun->SetActorRotation(Angle);
-    Sun->GetLightComponent()->SetLightColor(Tint);
-    Sun->GetLightComponent()->SetIntensity((.42f+Day*5.9f)*(1-.76f*Cloud));
-    Sky->GetLightComponent()->SetIntensity(.64f+Day*3.1f);
-    Sky->GetLightComponent()->SetLightColor(FMath::Lerp(Blue,FLinearColor::White,Day));
-    const FLinearColor Haze=FMath::Lerp(FLinearColor(.019,.036,.091),FLinearColor(.45,.66,.78),Day)*(.95-.42*Cloud);
-    Fog->GetComponent()->SetFogDensity(.011+.034*Cloud+.063*C.Mist);
+    Sun->GetLightComponent()->SetLightColor(FMath::Lerp(Tint,FLinearColor(.55,.68,.82),Cloud));
+    Sun->GetLightComponent()->SetIntensity((.42f+Day*5.9f)*(1-.93f*Cloud));
+    Sky->GetLightComponent()->SetIntensity((.64f+Day*3.1f)*(1-.47f*Cloud));
+    Sky->GetLightComponent()->SetLightColor(FMath::Lerp(Blue,FMath::Lerp(FLinearColor::White,FLinearColor(.54,.71,.86),Cloud),Day));
+    const FLinearColor Haze=FMath::Lerp(FLinearColor(.019,.036,.091),FLinearColor(.45,.66,.78),Day)*(.95-.67*Cloud);
+    // Keep squalls visible above the coast as the road climbs past 250 m.
+    Fog->GetComponent()->SetFogHeightFalloff(.20f-.19f*Cloud);
+    Fog->GetComponent()->SetFogDensity(.011+.127*Cloud+.063*C.Mist);
+    const float Wet=Coast::Ease(.07,.91,Cloud);
+    if(Soil) Soil->SetScalarParameterValue(TEXT("RainWetness"),Wet);
+    if(WetLane) WetLane->SetScalarParameterValue(TEXT("RainWetness"),Wet);
+    if(Squall && Rain){
+        const float Strength=Coast::Ease(.18,.94,Cloud);
+        Squall->SetScalarParameterValue(TEXT("Downpour"),Strength*(.19f+.24f*Day));
+        if(Rain->IsVisible()!=(Strength>0)) Rain->SetVisibility(Strength>0);
+    }
     Fog->GetComponent()->SetFogInscatteringColor(Haze);
     if(Dome){
         Dome->SetVectorParameterValue(TEXT("Horizon color"),Haze);
-        Dome->SetVectorParameterValue(TEXT("Zenith Color"),FMath::Lerp(FLinearColor(.003,.008,.028),FLinearColor(.027,.17,.43),Day));
-        Dome->SetVectorParameterValue(TEXT("Cloud color"),Haze*1.4f);
+        Dome->SetVectorParameterValue(TEXT("Zenith Color"),FMath::Lerp(FLinearColor(.003,.008,.028),FMath::Lerp(FLinearColor(.027,.17,.43),FLinearColor(.021,.044,.062),Cloud),Day));
+        Dome->SetVectorParameterValue(TEXT("Cloud color"),Haze*(1.4f-.89f*Cloud));
         Dome->SetScalarParameterValue(TEXT("Cloud opacity"),.34f+Cloud*1.5f);
         Dome->SetScalarParameterValue(TEXT("Cloud speed"),.38f+Cloud*2.1f);
         Dome->SetScalarParameterValue(TEXT("Stars brightness"),(1-Day)*(1-Cloud)*2.3f);
         Dome->SetScalarParameterValue(TEXT("Sun brightness"),Day*(1-Cloud)*4);
         Dome->SetVectorParameterValue(TEXT("Light direction"),FLinearColor(-Angle.Vector()));
     }
-    for(auto Lamp:Lanterns) Lamp->SetIntensity(35+5600*(1-Day+Cloud*.26f));
+    for(auto Lamp:Lanterns) Lamp->SetIntensity(35+5600*(1-Day+Cloud*.41f));
 }
 
 // Camera-local rain never spawns replicated actors or consumes server ticks.
 void ATideState::ShowRain()
 {
-    const float Seconds=GetServerWorldTimeSeconds();
+    if(!Rain || !Rain->IsVisible()) return;
     auto* PC=GetWorld()->GetFirstPlayerController();
-    if(!Rain || !PC || !PC->PlayerCameraManager) return;
-    const auto Storm=Coast::Climate(ClockOrigin+Seconds).Storm;
-    Rain->SetVisibility(Storm>.28);
-    if(Storm<=.28) return;
+    if(!PC || !PC->PlayerCameraManager) return;
     const FVector Origin=PC->PlayerCameraManager->GetCameraLocation();
-    Drops.Reset(350);
-    FRandomStream Seed(5901);
-    for(int I=0;I<350;I++){
-        float Z=FMath::Fmod(Seconds*1120+Seed.FRand()*1300,1300.f);
-        FVector Offset(Seed.FRandRange(-900,900)+.18*Z,Seed.FRandRange(-900,900),840-Z);
-        const double Radius=.0048*Storm;
-        Drops.Emplace(FRotator(10,0,0),Origin+Offset,FVector(Radius,Radius,.21*Storm));
+    // Recenter only at cell steps. Cancel each step in the vertex shader.
+    const FVector Anchor=Origin.GridSnap(150.);
+    if(!Rain->GetComponentLocation().Equals(Anchor,.5)){
+        Squall->SetVectorParameterValue(TEXT("CellPhase"),FLinearColor(
+            FMath::Fmod(Anchor.X/2400.,1.), FMath::Fmod(Anchor.Y/2400.,1.),
+            FMath::Fmod(Anchor.Z/1440.,1.),1.));
+        Rain->SetWorldLocation(Anchor,false,nullptr,ETeleportType::TeleportPhysics);
     }
-    if(!Rain->GetInstanceCount()) Rain->AddInstances(Drops,false,true);
-    else Rain->BatchUpdateInstancesTransforms(0,Drops,true,true,true);
 }
 
 AQuayCrate::AQuayCrate()
@@ -372,7 +380,7 @@ void ATideState::BeginPlay()
             ClockOrigin=FMath::Fmod(Hour+16.f,24.f)*120.;
 #endif
     }
-    Village(GetWorld());
+    Village(GetWorld(),this);
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Param(FCommandLine::Get(),TEXT("BellCheckRoad"))){
@@ -443,16 +451,37 @@ void ATideState::BeginPlay()
             Lanterns.Add(Lamp);
         }
         Rain=NewObject<UInstancedStaticMeshComponent>(Atmosphere);
-        Rain->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube")));
+        Rain->SetMobility(EComponentMobility::Movable);
+        Rain->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane")));
         Rain->SetCastShadow(false);
         Rain->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Rain->SetCanEverAffectNavigation(false);
+        Rain->SetVisibility(false);
+        Rain->SetBoundsScale(2.f);
+        Squall=UMaterialInstanceDynamic::Create(Finish(TEXT("Squall")),Rain);
+        Rain->SetMaterial(0,Squall);
+        // One upload. The material advances each streak along this same vector.
+        const FVector Fall=FVector(.2,-.1,-1.).GetSafeNormal();
+        const FQuat Align=FQuat::FindBetweenNormals(FVector::ForwardVector,Fall);
+        const bool Economy=FPlatformMisc::GetEnvironmentVariable(TEXT("SHARD_QUALITY"))==TEXT("economy");
+        const int Count=Economy?1050:1800;
+        FRandomStream Seed(5901);
+        TArray<FTransform> Streaks;
+        Streaks.Reserve(Count);
+        for(int I=0;I<Count;++I){
+            const double Yaw=Seed.FRandRange(0,PI);
+            const FVector P=FVector::ZeroVector; // GPU scatters inside the cell.
+            const double Length=Seed.FRandRange(.21,.47);
+            Streaks.Emplace(FQuat(Fall,Yaw)*Align,P,FVector(Length,Seed.FRandRange(.014,.029),1.));
+        }
+        Rain->AddInstances(Streaks,false,false,false);
         Rain->RegisterComponent();
+        UE_LOG(LogTemp,Display,TEXT("Bellwater rain upload %d"),Count);
         FTimerHandle Drizzle;
         FTimerManagerTimerParameters RainTimer;
         RainTimer.bLoop=true;
         RainTimer.bMaxOncePerFrame=true;
-        W->GetTimerManager().SetTimer(Drizzle,this,&ATideState::ShowRain,1.f/30,RainTimer);
+        W->GetTimerManager().SetTimer(Drizzle,this,&ATideState::ShowRain,1.f/60,RainTimer);
         UpdateSky();
         Sky->GetLightComponent()->RecaptureSky();
         FTimerHandle Handle;
@@ -811,6 +840,50 @@ void ATidekeeper::Controls()
                     FScreenshotRequest::RequestScreenshot(true);
                     NextTest=Now+1.5;
                 }
+            }
+            ++SurveyStep;
+            return;
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellWeatherSurvey"))){
+            struct FWeatherView {
+                const TCHAR* Name;
+                FVector Start;
+                FRotator Look;
+                int Signals;
+            };
+            static const FWeatherView Views[]={
+                {TEXT("Ridge gauge"),FVector(-1160,686,SettlementGround(-1160,686)+1.6)*100.,FRotator(-9,-58.6,0),2},
+                {TEXT("Ropewalk"),FVector(-2050,105,140),FRotator(3,180,0),0},
+                {TEXT("Brinefold"),FVector(Coast::Strand(1145),1145,SettlementGround(Coast::Strand(1145),1145)+1.6)*100.,
+                    FRotator(-6,110,0),0}
+            };
+            // Reuse the original ridge setup after the last storm to catch stale rain.
+            const int Scene=SurveyStep/2;
+            if(Scene>=7){ PC->ConsoleCommand(TEXT("quit")); return; }
+            const auto& View=Views[Scene==6?0:Scene/2];
+            const bool Squall=Scene%2==1;
+            const double Hour=Squall?11.:8.;
+            if(SurveyStep%2==0){
+                S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=View.Signals; S->OnTide();
+                const double Settle=Scene==0?18.:5.;
+                S->ClockOrigin=2880.+(Hour-8.)*120.-S->GetServerWorldTimeSeconds()-Settle;
+                S->UpdateSky();
+                GetCharacterMovement()->StopMovementImmediately();
+                SetActorLocation(View.Start,false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(View.Look);
+                NextTest=Now+Settle;
+            }else{
+                const auto Climate=Coast::Climate(S->ClockOrigin+S->GetServerWorldTimeSeconds());
+                const bool Grounded=GetCharacterMovement()->IsMovingOnGround();
+                const bool RainVisible=IsValid(S->Rain.Get()) && S->Rain->IsVisible();
+                const bool Passed=Grounded && IsValid(S->Rain.Get()) && RainVisible==Squall &&
+                    (Squall?Climate.Storm>.99:Climate.Storm<.01) && FMath::Abs(Climate.Hour-Hour)<.05;
+                UE_LOG(LogTemp,Display,TEXT("Weather survey %d %s at %s hour %.2f storm %.2f grounded %d rain %d passed %d"),
+                    Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,Grounded,RainVisible,Passed);
+                if(!Passed) UE_LOG(LogTemp,Error,TEXT("Weather survey failed scene %d expected hour %.0f rain %d"),
+                    Scene,Hour,Squall);
+                FScreenshotRequest::RequestScreenshot(true);
+                NextTest=Now+1.5;
             }
             ++SurveyStep;
             return;

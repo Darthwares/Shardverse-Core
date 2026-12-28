@@ -121,3 +121,17 @@ Run the header commands in [GroundCover.cpp](../Tools/GroundCover.cpp) and [Road
 Balanced uses the four blended normal maps. Economy leaves the normal branch disconnected, keeps the same color layers and omits the extra meadow tint sample. The graph is shared by the Headland, Reach and west apron. Compare the two materials on Metal after reimport. A successful editor save alone cannot validate the selected sampler types.
 
 [OutcropCollision.py](../Tools/OutcropCollision.py) prepares a convex hull on the existing public rock scan. The server and player build the same solid rock formations from the scan. Small decorative stones stay nonblocking. The ridge uses a distinct batch so its large rocks remain visible beyond the little verge stones. Optional trees can change the silhouette of the forest. They cannot change the ridge layout.
+
+### Squalls on the western road
+
+[Squall.py](../Tools/Squall.py) builds a translucent rain material and adds RainWetness to the two terrain graphs and the lane. RoadSurface runs it after a bake. Run it separately if replacing the lane. A dry surface needs both base colour and roughness inputs. Test all three materials on Metal after saving.
+
+The rain uses one batch of engine planes. A 24 × 24 × 14.4 metre cell moves in 1.5 metre steps. The shader subtracts the cell movement before wrapping trajectories, fades the edges and softens intersections using scene depth. Check parallax by strafing across the lamp posts. The rain has no roof mask yet. Depth fading alone cannot exclude covered spaces.
+
+### Nera’s dialogue
+
+Use `./Tools/CharacterStudio/Start.command voice` to open the private editor with MetaHuman Animator while Creator Core Data is unavailable. Use only authorized dialogue. Import a short clean voice recording under /Game, select its SoundWave and run [NeraVoice.py](../Tools/CharacterStudio/NeraVoice.py) from Unreal’s Python menu. The solve runs synchronously. Give each take a distinct name.
+
+Review the saved MetaHuman Performance in /Game/Performances/Nera. Select that take and the assembled character’s Face_Archetype_Skeleton together and run the same script to export an animation to the Clips subfolder. Head movement stays with the body. The tool rejects empty or interrupted solves, static speech controls and duplicate destinations. Keep all takes and generated clips private. For dialogue timing, check jaw closure on consonants against the actual audio and repeat at gameplay LOD before enabling the clip.
+
+The local UE 5.9 implementation uses Epic’s installed MetaHumanAnimator/Content/Python/process_audio_performance.py for setup. The engine implementation of GetNumberOfProcessedFrames counts only nonempty frames. A scratch take returned 116 populated frames in 117 slots. Checking continuity inside the solved range allows an empty endpoint.

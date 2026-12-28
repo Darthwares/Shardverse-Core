@@ -32,3 +32,4 @@ Content/Fonts/Expressway*.otf
 !/Tools/CharacterStudio/CharacterStudio.uproject
 !/Tools/CharacterStudio/BeginNera.py
 !/Tools/CharacterStudio/AssembleNera.py
+!/Tools/CharacterStudio/NeraVoice.py

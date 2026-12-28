@@ -117,7 +117,9 @@ class ATideState : public AGameStateBase
     UFUNCTION(NetMulticast, Unreliable) void SoundBell(int32 Site);
     void UpdateSky();
     UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Rain;
-    TArray<FTransform> Drops;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Squall;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Soil;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> WetLane;
     void ShowRain();
     FString SavePath() const;
     bool Persist();

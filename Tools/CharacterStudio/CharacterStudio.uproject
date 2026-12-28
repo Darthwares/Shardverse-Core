@@ -3,6 +3,7 @@
   "EngineAssociation": "5.9",
   "Description": "Private Shardverse character authoring workspace",
   "Plugins": [
+    {"Name": "MetaHuman", "Enabled": true},
     {"Name": "MetaHumanCharacter", "Enabled": true},
     {"Name": "MetaHumanGenerator", "Enabled": true},
     {"Name": "PythonScriptPlugin", "Enabled": true},

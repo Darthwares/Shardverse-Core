@@ -147,3 +147,8 @@ for name in ('M_Reach','M_ReachEconomy'):
     edit.set_material_usage(mat,u.MaterialUsage.MATUSAGE_NANITE)
     assert lib.save_loaded_asset(mat,False)
     u.log('Reach material built '+name)
+
+# Regenerating the surface graphs also removes their dynamic weather inputs.
+from pathlib import Path
+weather = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir())) / 'Tools' / 'Squall.py'
+exec(compile(weather.read_text(), str(weather), 'exec'), {'__name__': '__main__'})
