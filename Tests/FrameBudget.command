@@ -15,7 +15,7 @@ mkdir -p Saved/Logs
 log="$PWD/Saved/Logs/Budget-$$.log"
 "$editor" "$PWD/Shardverse.uproject" '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' \
  -game -windowed -ResX=1440 -ResY=900 -BellTestWorld -BellBudget "${scene[@]}" -NoSplash -NoSteam -NoLiveCoding -nosound \
- -csvCaptureFrames=2350 -csvGpuStats -ExitAfterCsvProfiling "-ExecCmds=$shard_graphics" \
+ -csvCaptureFrames=2350 -csvGpuStats -ExitAfterCsvProfiling "${shard_startup[@]}" "-ExecCmds=$shard_graphics" \
  "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" \
  "-abslog=$log" > /dev/null 2>&1 &
 pid=$!

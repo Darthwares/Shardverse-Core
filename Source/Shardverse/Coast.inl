@@ -1,5 +1,6 @@
 #include "SettlementArt.inl"
 #include "Outcrops.inl"
+#include "Orchard.inl"
 
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
@@ -7,6 +8,7 @@ void DressCoast(AActor* Land)
     BuildOutposts(Land);
     WesternCollision(Land);
     BuildOutcrops(Land);
+    OrchardArt::Trunks(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);
     auto Rand=[&](float A,float B){return R.FRandRange(A,B);};
@@ -346,6 +348,7 @@ void DressCoast(AActor* Land)
     #include "SettlementBanks.inl"
     #include "WesternRoad.inl"
     #include "GateGarden.inl"
+    #include "OrchardBeds.inl"
     int32 Total=0, Clustered=0;
     for(auto& Batch:Batches){
         if(Batch.Value.IsEmpty()) continue;

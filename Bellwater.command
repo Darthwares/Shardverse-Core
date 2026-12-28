@@ -45,7 +45,7 @@ mkdir -p Saved/Logs
 common=("-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False" -NoSplash -NoLiveCoding -NoSteam -unattended)
 client() {
  source "$PWD/Config/ShardGraphics.zsh"
- "$editor" "$project" "$host:7777" -game -BellClient "-ExecCmds=$shard_graphics" -windowed -ResX=1440 -ResY=900 "${common[@]}" "-abslog=$PWD/Saved/Logs/Bellwater-client-$$.log"
+ "$editor" "$project" "$host:7777" -game -BellClient "${shard_startup[@]}" "-ExecCmds=$shard_graphics" -windowed -ResX=1440 -ResY=900 "${common[@]}" "-abslog=$PWD/Saved/Logs/Bellwater-client-$$.log"
 }
 case "$mode" in
  join) client; exit $? ;;

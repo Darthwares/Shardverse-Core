@@ -42,5 +42,6 @@
         }
         if(Stand) ++Stands;
     }
+    #include "Windbreaks.inl"
     UE_LOG(LogTemp,Display,TEXT("Watershed stands %d young trees %d"),Stands,Saplings);
 }

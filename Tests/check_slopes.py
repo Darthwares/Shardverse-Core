@@ -7,6 +7,7 @@ import sys
 
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
+orchard = len(sys.argv)>4 and sys.argv[4]=="orchard"
 weather = len(sys.argv)>4 and sys.argv[4]=="weather"
 data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
@@ -14,9 +15,27 @@ if not re.search(r"Bellwater terrain " + material + r"\s", data):
     sys.exit("Missing expected material " + material)
 if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|Ropewalk soil misses [1-9]", data, re.I):
     sys.exit("Check renderer errors and soil traces in " + str(log))
+if profile in ("balanced", "economy"):
+    startup = data.partition("Bellwater terrain ")[0]
+    for setting in ("r.Nanite.Streaming.StreamingPoolSize:192", "r.Shadow.Virtual.MaxPhysicalPages:1536",
+                    "r.DynamicGlobalIlluminationMethod:0", "r.ReflectionMethod:2"):
+        if f"Set CVar [[{setting}]]" not in startup:
+            sys.exit("Missing startup setting " + setting)
 if not re.search(r"Ridge collision instances [1-9]\d*", data):
     sys.exit("No ridge collision")
-if weather:
+if not re.search(r"Bellwater windbreaks [1-9]\d* beds [1-9]\d* shrubs", data):
+    sys.exit("Missing hillside planting")
+if orchard:
+    places = ["Fork", "First pair", "Mid-climb", "Dark glass", "Memorial"]
+    stops = re.findall(r"Orchard stop (\d) at X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) names (\d) grounded 1", data)
+    if [s[0] for s in stops] != list("12345") or [s[-1] for s in stops] != list("11112"):
+        sys.exit("Orchard climb or lamp sequence failed")
+    for stop, x in zip(stops, [-5100, -7560, -10000, -12530, -12530]):
+        if abs(float(stop[1])-x)>150 or abs(float(stop[2])-109800)>130:
+            sys.exit("Orchard route drift")
+    if float(stops[-1][3])-float(stops[0][3])<1800 or stops[-1][1:3]!=stops[-2][1:3]:
+        sys.exit("Orchard ascent or paired camera failure")
+elif weather:
     places = ["Ridge gauge"]*2 + ["Ropewalk"]*2 + ["Brinefold"]*2 + ["Ridge gauge"]
     hours = [8, 11, 8, 11, 8, 11, 8]
     expected = "1050" if profile == "economy" else "1800"
@@ -28,7 +47,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
-kind = "Weather" if weather else "Slope"
+kind = "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
@@ -58,7 +77,7 @@ for line in data.splitlines():
         if not 0 <= count <= 25*22*22 or visited.setdefault((x,y), count) != count:
             sys.exit("Foliage budget or repeatability failure")
         ready = x, y
-    view = re.search(kind + r" survey .* at X=([-\d.]+) Y=([-\d.]+)", line)
+    view = re.search(kind + r" (?:survey|stop) .* at X=([-\d.]+) Y=([-\d.]+)", line)
     if view:
         cell = tuple(math.floor(float(v)/1600) for v in view.groups())
         if cell != ready or ("Ropewalk" not in line and not visited[cell]):
@@ -66,16 +85,21 @@ for line in data.splitlines():
         checked += 1
 if checked != len(places):
     sys.exit("Missing foliage view positions")
-events = re.findall(kind + r' survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)|Tracing Screenshot "(ScreenShot\d+)"', data)
+pattern = r'Orchard stop (\d+)' if orchard else kind + r' survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)'
+events = re.findall(pattern + r'|Tracing Screenshot "(ScreenShot\d+)"', data)
 if len(events) != 2*len(places):
     sys.exit("Expected matching view and capture pairs")
 seen = set()
 for i, name in enumerate(places):
-    index, place, hour, storm, grounded, _ = events[2*i]
     shot = events[2*i+1][-1]
-    if (index != str(i) or place != name or grounded != "1" or
+    if orchard:
+        if events[2*i][0] != str(i+1):
+            sys.exit("Orchard screenshot order")
+    else:
+        index, place, hour, storm, grounded, _ = events[2*i]
+        if (index != str(i) or place != name or grounded != "1" or
             abs(float(hour)-hours[i]) > .05 or (float(storm) > .75) != (hours[i] == 11)):
-        sys.exit("Unexpected location, weather or footing for " + name)
+            sys.exit("Unexpected location, weather or footing for " + name)
     if not shot or shot in seen:
         sys.exit("Missing or duplicate capture for " + name)
     seen.add(shot)

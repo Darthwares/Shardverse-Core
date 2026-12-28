@@ -21,6 +21,17 @@ inline double Trail(double x,double y)
            std::hypot(y-Fork(x),std::max(0.,x)),
            std::hypot(x+1160.,y-std::clamp(y,Ridge(-1160.),Fork(-1160.)))});
 }
+namespace Orchard {
+    constexpr double Row=1098., End=-130.;
+    constexpr double TreeX(int n){return -74.-8.*n;}
+    constexpr double TreeY(int n){return Row+4.6+.5*std::sin(1.73*n);}
+    inline bool Reserve(double x,double y){
+        return x>=End-8 && x<=-63 && std::abs(y-Row)<12.;
+    }
+    inline bool Visit(double x,double y){
+        return x>=End-5 && x<=-68 && std::abs(y-Row)<8.;
+    }
+}
 inline double RoadCoverage(double x,double y){
     const double spine=std::clamp(y,56.,1514.);
     const double tangent=(Strand(spine+.1)-Strand(spine-.1))*5;
@@ -34,6 +45,11 @@ inline double RoadCoverage(double x,double y){
     d=std::min(d,std::hypot(x+1160.,y-std::clamp(y,Ridge(-1160.),Fork(-1160.))));
     d=std::min(d,std::hypot(x-std::clamp(x,-33.,-14.),y));
     d=std::min(d,std::hypot(x+31.5,y-std::clamp(y,0.,34.)));
+    // Narrow worn tread climbing to the last tree.
+    if(x>=Orchard::End-3 && x<-45 && std::abs(y-Orchard::Row)<4){
+        const double aisle=std::hypot(x-std::clamp(x,Orchard::End+1.,Strand(Orchard::Row)),y-Orchard::Row);
+        d=std::min(d,aisle*1.93);
+    }
     if(d>5.) return 0.;
     // Worn shoulders, widened at the two keeper yards.
     const double yard=1.-Ease(1.,6.,std::hypot(x+1160.,std::min(std::abs(y-Ridge(-1160.)),std::abs(y-Fork(-1160.)))));

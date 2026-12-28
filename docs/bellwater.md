@@ -41,6 +41,10 @@ Double back to the west fork. Follow the register road to Tomas at Widow’s Fol
 
 There are twelve places to read along these roads. At the toll shelter, look for the cost of bringing a name inland. At the paired cups, look for the one that went dark. Follow the white salt bands up the three gauges. Compare the height of the last one with the valley below.
 
+### Kin Orchard
+
+Near the fork south of Brinefold, look uphill for the narrow stone path between two rows of lanterns. The register road bends away from it. Walk between the seven pairs of trees until you reach a smaller one with an unpaired lamp. Visit before and after speaking the fifteenth name at the market bell. The orchard remembers the same choice as the Ropewalk. This detour adds no quest requirement.
+
 ## Beyond the market
 
 Turn away from the bell to take the western ascent to High Watch. The northern road leads to Brinefold. Two connecting roads meet at Widow's Fold. Away from the market the guide points to the nearest landmark when you have no target. Get close to read the local story. A full day takes 48 real minutes. The host sets a shared clock for sunlight, lamps, mist and squalls.

@@ -31,6 +31,16 @@ int main()
         assert(Coast::RoadCoverage(x,Coast::Ridge(x))>.99);
         assert(Coast::RoadCoverage(x,Coast::Fork(x))>.99);
     }
+    for(int i=0;i<7;++i){
+        const double x=Coast::Orchard::TreeX(i);
+        const double y=Coast::Orchard::TreeY(i);
+        for(double offset:{y-Coast::Orchard::Row,Coast::Orchard::Row-y}){
+            assert(Coast::Orchard::Visit(x,Coast::Orchard::Row+offset));
+            assert(Coast::RoadCoverage(x,Coast::Orchard::Row+offset)==0.);
+        }
+    }
+    for(double x=Coast::Orchard::End+1.;x<=Coast::Strand(Coast::Orchard::Row);x+=.25)
+        assert(Coast::RoadCoverage(x,Coast::Orchard::Row)>.99);
     int wood=0,rock=0,meadow=0;
     for(int x=-1400;x<=1400;x+=25) for(int y=-1400;y<=1400;y+=25){
         const auto p=Coast::Cover(x,y);

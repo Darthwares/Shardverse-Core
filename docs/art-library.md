@@ -143,3 +143,7 @@ The player carries a window of 25 sixteen-metre tiles across the baked terrain. 
 The optional StyleHex forest grass uses 65 triangles per clump. Its sample material expects a terrain virtual texture that the Reach does not write. [PrepareFab.py](../Tools/PrepareFab.py) creates a private MI_SaltGrass with the pack’s gradient and disables the sample terrain lookup. The runtime uses this only when both it and the mesh are present. The public Poly Haven clump has 599 triangles, so it uses fewer, broader tufts. Economy thins both versions. Ferns use the same mesh in both.
 
 [VergeFade.py](../Tools/VergeFade.py) derives the public masked foliage materials from the grass and leaf graphs. Preserve the original alpha channel when rebuilding. The derived materials fade with instance distance without changing the market garden materials. The tool stops at an existing destination. Check the two generated materials in a clean editor build before committing.
+
+### Kin Orchard and hillside shelter
+
+The orchard uses the existing public CommonTree meshes, a shared soil height calculation and the same lamp finish as the Ropewalk. The final glass is a cold insert with a second, emissive surface in the memorial group. Rebuild T_LanternRoad with RoadMask.cpp after changing the aisle or its junction. The culling and placement rules live in OrchardBeds.inl and Windbreaks.inl. The optional StyleHex bush has a public flowering shrub fallback. Both use the same layout seed. The windbreaks use independent draws so the change leaves the older woodland stream intact.

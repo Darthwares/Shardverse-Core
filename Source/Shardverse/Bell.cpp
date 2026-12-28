@@ -410,7 +410,12 @@ void ATideState::BeginPlay()
             for(int X=-35;X<=-10;++X) Test(X,Lane);
             for(int Y=0;Y<=40;++Y) Test(-31.5+Lane,Y);
         }
-        UE_LOG(LogTemp,Display,TEXT("Road clearance faults %d of %d"),Faults,Checks);
+        const int MainChecks=Checks;
+        const int MainFaults=Faults;
+        for(double Lane:{-.75,0.,.75})
+            for(int X=-48;X>=-127;--X) Test(X,Coast::Orchard::Row+Lane);
+        UE_LOG(LogTemp,Display,TEXT("Orchard clearance faults %d of %d"),Faults-MainFaults,Checks-MainChecks);
+        UE_LOG(LogTemp,Display,TEXT("Road clearance faults %d of %d"),MainFaults,MainChecks);
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){
         for(int Y=0;Y<=1160;Y+=2){
@@ -536,6 +541,10 @@ void ATideState::BeginPlay()
     }
     if(GetNetMode()!=NM_DedicatedServer){
         StartWatch(Ruins);
+        auto* Sapling=Shape(Memorial,TEXT("Sphere"),OrchardArt::Bulb(14),{32,32,40},Gold);
+        Sapling->SetMaterial(0,Finish(TEXT("Lantern")));
+        Sapling->SetCastShadow(false);
+        Sapling->SetCullDistance(18500);
         auto* LastFloat=Shape(Memorial,TEXT("Sphere"),{Gate::Rows[2],0,Gate::Center(0)},
             {39,39,Gate::LanternHeight},Gold);
         LastFloat->SetMaterial(0,Finish(TEXT("Lantern")));
@@ -784,6 +793,7 @@ void ATidekeeper::Controls()
         auto* S=GetWorld()->GetGameState<ATideState>();
         const double Now=GetWorld()->GetTimeSeconds();
         if(!S || Now<NextTest) return;
+        #include "OrchardWalk.inl"
         if(FParse::Param(FCommandLine::Get(),TEXT("BellWatchReview"))){
             if(SurveyStep>=16){ PC->ConsoleCommand(TEXT("quit")); return; }
             if(SurveyStep==14){
@@ -1756,6 +1766,12 @@ void ABellHUD::DrawHUD()
             Panel(W/2-128,26,256,30);
             Center(Road.Guide,TextGold,W/2,33);
         }
+    }
+    if(Coast::Orchard::Visit(X*.01,Here.Y*.01)){
+        Place=TEXT("Kin Orchard");
+        Clue=X>-11800?TEXT("Seven pairs of trees, one for each wedding. A smaller tree stands alone."):
+            GS->Names==2?TEXT("The last lantern burns. A child's height is cut into the bark beside the name Nera."):
+            TEXT("The last lantern is cold. Someone scraped a child's name from the bark.");
     }
     const bool OnRopewalk=Gate::Inside(X,Here.Y);
     if(OnRopewalk){
