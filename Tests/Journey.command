@@ -7,6 +7,9 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$engine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 [[ -x "$editor" && -f Binaries/Mac/libUnrealEditor-Shardverse.dylib ]] || { echo 'Build Bellwater first.'; exit 1; }
 port=17879
+[[ ${1:-} != clearance ]] || port=17882
+[[ ${1:-} != fault ]] || port=17881
+[[ ${1:-} != west ]] || port=17880
 [[ ${1:-} != walk ]] || port=17877
 [[ ${1:-} != lights ]] || port=17878
 if lsof -nP -iUDP:$port >/dev/null; then echo "Test port $port occupied."; exit 1; fi
@@ -43,6 +46,61 @@ expectlog(){
  done
  echo "Missing '$2' in $logs/$1.log"; exit 1
 }
+if [[ ${1:-} == clearance ]]; then
+ launch ground '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCheckRoad
+ expectlog ground 'Road clearance faults'
+ grep -E 'Road obstruction|Road clearance faults' "$logs/ground.log"
+ grep -q 'Road clearance faults 0 of 9039' "$logs/ground.log"
+ exit 0
+fi
+if [[ ${1:-} == fault ]]; then
+ save=Saved/SaveGames/BellwaterTest.sav
+ echo 'Bellwater2 3 2 2' > "$save"
+ cp "$save" "$logs/original.sav"
+ # A directory occupying the temporary file path simulates a write failure.
+ mkdir "$save.next"
+ launch blocked-host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellStation=0
+ expectlog blocked-host "listening on port $port"
+ launch visitor 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 30' -BellObserve=1 -BellIgnite
+ expectlog blocked-host 'Could not save Bellwater.'
+ cmp "$save" "$logs/original.sav"
+ if grep -q 'Observed 1 signal lights' "$logs/visitor.log"; then exit 1; fi
+ rmdir "$save.next"
+ expectlog visitor 'Observed 1 signal lights'
+ grep -qx 'Bellwater3 3 2 2 1' "$save"
+ stopgame
+ echo 'Bellwater3 3 2 1 3' > "$save"
+ cp "$save" "$logs/invalid.sav"
+ launch invalid-host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port
+ expectlog invalid-host 'Invalid Bellwater save. Preserving file.'
+ stopgame
+ cmp "$save" "$logs/invalid.sav"
+ echo 'Rejected invalid history and recovered from failed save'
+ exit 0
+fi
+if [[ ${1:-} == west ]]; then
+ echo 'Bellwater3 3 1 2 1' > Saved/SaveGames/BellwaterTest.sav
+ launch west-host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellStation=0 -BellWest
+ expectlog west-host "listening on port $port"
+ launch leader 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellWest
+ expectlog leader 'West departing Brinefold'
+ launch partner 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellWest -BellPartner
+ expectlog partner 'West departing Brinefold'
+ for i in {1..960}; do
+  if grep -qE 'West stalled|recovered player below shore|: Error:' "$logs"/*.log; then
+   grep -E 'West stalled|recovered player below shore|: Error:' "$logs"/*.log
+   exit 1
+  fi
+  if grep -q 'West reached High Watch signals 3' "$logs/leader.log" && grep -q 'West reached High Watch signals 3' "$logs/partner.log"; then
+   grep -qx 'Bellwater3 3 1 2 3' Saved/SaveGames/BellwaterTest.sav
+   echo 'Both visitors reached High Watch'
+   exit 0
+  fi
+  for p in "${pids[@]}"; do kill -0 "$p" || exit 1; done
+  sleep 1
+ done
+ echo 'Western road timed out'; exit 1
+fi
 if [[ ${1:-} == lights ]]; then
  echo 'Bellwater2 3 2 2' > Saved/SaveGames/BellwaterTest.sav
  for n in 0 1 2 3; do

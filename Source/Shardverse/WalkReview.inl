@@ -94,3 +94,62 @@ static void WalkReview(ATidekeeper* P, APlayerController* PC)
     P->AddMovementInput(Heading,1.f);
 }
 #endif
+
+// Both visitors start at the completed Brinefold gauge. The first lights
+// the register. The second takes the final interaction at High Watch.
+#if !UE_BUILD_SHIPPING
+static void WesternReview(ATidekeeper* P,APlayerController* PC)
+{
+    const auto* S=P->GetWorld()->GetGameState<ATideState>();
+    int& Step=P->SurveyStep;
+    if(!S || S->Names!=2 || Step<0) return;
+    static const bool Partner=FParse::Param(FCommandLine::Get(),TEXT("BellPartner"));
+    const double Now=P->GetWorld()->GetTimeSeconds();
+    const FVector Here=P->GetActorLocation();
+    if(!Step && P->NextLog==0){
+        if(S->Signals!=1 || FVector::Dist(S->Stations[0],Here)>400.) return;
+        UE_LOG(LogTemp,Display,TEXT("West departing Brinefold %s"),*Here.ToString());
+        P->NextLog=Now+15;
+    }
+    static const TArray<FVector> Route=[](){
+        TArray<FVector> Path;
+        for(int Y=1152;Y>=1104;Y-=8) Path.Emplace(100*Coast::Strand(Y),100.*Y,0.);
+        for(int X=-60;X>-1157;X-=8) Path.Emplace(X*100.,100*Coast::Fork(X),0.);
+        Path.Emplace(-115750.,100*Coast::Fork(-1160),0.);
+        for(double Y=Coast::Fork(-1160)-8;Y>Coast::Ridge(-1160)+4;Y-=8) Path.Emplace(-116000.,100*Y,0.);
+        Path.Emplace(-115750.,100*Coast::Ridge(-1160),0.);
+        return Path;
+    }();
+    const FVector Target=Route[Step];
+    const bool Last=Step==Route.Num()-1;
+    const int Station=Last?2:Target.X==-115750.?1:0;
+    const bool Acting=Station && (Partner==Last);
+    FVector Delta=Target-Here;
+    if(Station && !Acting) Delta.X-=185;
+    if(Now>P->NextLog){
+        UE_LOG(LogTemp,Error,TEXT("West stalled %d at %s toward %s"),Step,*Here.ToString(),*Target.ToString());
+        Step=-1;
+        return;
+    }
+    if(Delta.Size2D()<100.){
+        if(Station && S->Signals<=Station){
+            if(Acting && Now>P->NextTest){
+                P->Invoke(6,nullptr);
+                P->NextTest=Now+1;
+            }
+            return;
+        }
+        if(Station || Step%25==0)
+            UE_LOG(LogTemp,Display,TEXT("West waypoint %d signals %d at %s"),Step,S->Signals,*Here.ToString());
+        if(Last){
+            UE_LOG(LogTemp,Display,TEXT("West reached High Watch signals %d"),S->Signals);
+            Step=-1;
+        }else ++Step;
+        P->NextLog=Now+(Step==Route.Num()-1?120.:20.);
+        return;
+    }
+    const FVector Heading=Delta.GetSafeNormal2D();
+    PC->SetControlRotation(FRotator(-10.,Heading.Rotation().Yaw,0.));
+    P->AddMovementInput(Heading,1.f);
+}
+#endif

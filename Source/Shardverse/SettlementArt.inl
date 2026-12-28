@@ -127,3 +127,48 @@ void BuildOutposts(AActor* Land)
     if(Stonework) Stonework->RegisterComponent();
     UE_LOG(LogTemp,Display,TEXT("Bellwater outposts: %d shared footprints, %d Provencal facades"),Index,LocalCount);
 }
+
+namespace Western {
+    enum class EStop { Wain, Shelter, Votive, Gauge, Wreck };
+    struct FStop { double Course, Side; EStop Kind; };
+    // Negative coordinates are X on the register road. Positive ones are Y on
+    // the southbound ridge. Offsets below are in the local frame of the road.
+    constexpr FStop Stops[]={
+        {-151,1,EStop::Wain}, {-311,-1,EStop::Shelter}, {-409,-1,EStop::Votive},
+        {-582,-1,EStop::Gauge}, {-747,1,EStop::Wreck}, {-929,1,EStop::Shelter},
+        {-1071,-1,EStop::Votive}, {955,1,EStop::Wreck}, {826,-1,EStop::Shelter},
+        {675,1,EStop::Gauge}, {462,-1,EStop::Votive}, {342,1,EStop::Gauge}
+    };
+    FVector Direction(double Course){
+        return Course<0 ? FVector(-1.,-1.08*FMath::Cos(.006*Course),0).GetSafeNormal() : FVector(0,-1,0);
+    }
+    FVector RoadPoint(double Course){
+        return Course<0 ? FVector(Course,Coast::Fork(Course),0) : FVector(-1160,Course,0);
+    }
+}
+void WesternCollision(AActor* Land)
+{
+    using namespace Western;
+    int Index=0;
+    for(const FStop& Stop:Stops){
+        const FVector Along=Direction(Stop.Course);
+        const FVector Across=FVector::CrossProduct(FVector::UpVector,Along)*Stop.Side;
+        const FVector Centre=RoadPoint(Stop.Course)+Across*10.5;
+        auto Block=[&](FVector P,double HalfX,double HalfY,double Height){
+            auto* Hit=NewObject<UBoxComponent>(Land,FName(*FString::Printf(TEXT("WestRoad_%d"),Index++)));
+            Hit->SetNetAddressable();
+            Hit->SetupAttachment(Land->GetRootComponent());
+            Hit->SetMobility(EComponentMobility::Static);
+            Hit->SetBoxExtent(FVector(HalfX,HalfY,(Height+120)*.5));
+            P.Z=SettlementGround(P.X,P.Y);
+            Hit->SetRelativeLocationAndRotation(100.*P+FVector(0,0,(Height-120)*.5),Along.Rotation());
+            Hit->SetCollisionProfileName(TEXT("BlockAll"));
+            Hit->RegisterComponent();
+        };
+        if(Stop.Kind==EStop::Gauge){
+            for(double U:{-1.8,1.8}) Block(Centre+U*Along,17,17,492);
+        }else if(Stop.Kind==EStop::Shelter) Block(Centre,188,155,350);
+        else if(Stop.Kind==EStop::Votive) Block(Centre,88,88,175);
+        else Block(Centre,109,73,126);
+    }
+}

@@ -1,6 +1,7 @@
 #include "Bell.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Region.h"
+#include "RoadDirections.h"
 #if WITH_EDITOR
 #include "StaticMeshCompiler.h"
 #endif
@@ -122,6 +123,8 @@ void Village(UWorld *W)
             FStaticMeshCompilingManager::Get().FinishCompilation({Surface});
 #endif
         Terrain->SetStaticMesh(Surface);
+        if(W->GetNetMode()!=NM_DedicatedServer)
+            Terrain->SetMaterial(0,Finish(TEXT("Reach")));
         Terrain->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         Terrain->SetCollisionProfileName(TEXT("BlockAll"));
         Terrain->RegisterComponent();
@@ -348,6 +351,28 @@ void ATideState::BeginPlay()
     }
     Village(GetWorld());
 #if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("BellCheckRoad"))){
+        int Checks=0,Faults=0;
+        auto Test=[&](double X,double Y){
+            const FVector Floor(X*100,Y*100,SettlementGround(X,Y)*100);
+            FHitResult Hit;
+            ++Checks;
+            if(!GetWorld()->LineTraceSingleByChannel(Hit,Floor+FVector(0,0,190),Floor-FVector(0,0,100),ECC_Visibility)
+               || FMath::Abs(Hit.ImpactPoint.Z-Floor.Z)>7 || Hit.ImpactNormal.Z<.72
+               || GetWorld()->OverlapBlockingTestByChannel(Floor+FVector(0,0,106),FQuat::Identity,ECC_Pawn,
+                                                          FCollisionShape::MakeCapsule(44,90))){
+                if(++Faults<=5) UE_LOG(LogTemp,Warning,TEXT("Road obstruction %.1f %.1f at %.1f expected %.1f"),
+                                             X,Y,Hit.ImpactPoint.Z,Floor.Z);
+            }
+        };
+        for(double Side:{-1.,0.,1.}){
+            for(int X=-54;X>=-1160;--X) Test(X,Coast::Fork(X)+Side);
+            for(int Y=1048;Y>=269;--Y) Test(-1160+Side,Y);
+            for(int X=-1160;X<=-35;++X) Test(X,Coast::Ridge(X)+Side);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Road clearance faults %d of %d"),Faults,Checks);
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){
         for(int Y=0;Y<=1160;Y+=2){
             const double X=Y<40?-31.5:Y<56?-31.5+(Y-40)*(31.5+Coast::Strand(56))/16:Coast::Strand(Y);
@@ -561,7 +586,7 @@ void ATidekeeper::BeginPlay()
     int32 Index=-1;
     if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Value(FCommandLine::Get(),TEXT("BellStation="),Index) && Index>=0 && Index<3){
-        if(auto* S=GetWorld()->GetGameState<ATideState>(); S && S->Signals==Index)
+        if(auto* S=GetWorld()->GetGameState<ATideState>(); S && (S->Signals==Index || (Index==0 && S->Signals==1 && FParse::Param(FCommandLine::Get(),TEXT("BellWest")))))
             SetActorLocation(S->Stations[Index]+FVector(-185,0,70),false,nullptr,ETeleportType::TeleportPhysics);
     }
 #endif
@@ -683,6 +708,30 @@ void ATidekeeper::Controls()
         auto* S=GetWorld()->GetGameState<ATideState>();
         const double Now=GetWorld()->GetTimeSeconds();
         if(!S || Now<NextTest) return;
+        if(FParse::Param(FCommandLine::Get(),TEXT("BellWesternSurvey"))){
+            using namespace Western;
+            constexpr int StopsToVisit[]={1,2,4,9,11};
+            if(SurveyStep>=10){ PC->ConsoleCommand(TEXT("quit")); return; }
+            const auto Stop=Stops[StopsToVisit[SurveyStep/2]];
+            const auto Along=Direction(Stop.Course);
+            const auto Across=FVector::CrossProduct(FVector::UpVector,Along)*Stop.Side;
+            if(SurveyStep%2==0){
+                S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=Stop.Course<0?1:2; S->OnTide();
+                S->ClockOrigin=(SurveyStep==6?15.:5.)*120.-Now;
+                S->UpdateSky();
+                FVector Point=RoadPoint(Stop.Course)-Along*11.;
+                Point.Z=SettlementGround(Point.X,Point.Y)+1.6;
+                SetActorLocation(100.*Point,false,nullptr,ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(-9,(Along+Across*.61).Rotation().Yaw,0));
+                NextTest=Now+(SurveyStep?5.:18.);
+            }else{
+                UE_LOG(LogTemp,Display,TEXT("West survey %.0f at %s"),Stop.Course,*GetActorLocation().ToString());
+                FScreenshotRequest::RequestScreenshot(true);
+                NextTest=Now+1.5;
+            }
+            ++SurveyStep;
+            return;
+        }
         if(SurveyStep>=9){ PC->ConsoleCommand(TEXT("quit")); return; }
         const int I=SurveyStep/3;
         if(SurveyStep==0){
@@ -710,6 +759,8 @@ void ATidekeeper::Controls()
         ++SurveyStep;
         return;
     }
+    if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("BellWest"))){ WesternReview(this,PC); return; }
     if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellWalk"))){ WalkReview(this,PC); return; }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("BellBudget"))){
         if(!bCameraReady){
@@ -976,8 +1027,8 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
         }
         if(Tide::ReadName(GS->Verdict,GS->Names,FVector::Dist(GetActorLocation(),GS->Witness()))){
             ++GS->Names;
+            if(!GS->Persist()){ --GS->Names; return; }
             GS->OnTide();
-            GS->Persist();
             GS->ForceNetUpdate();
         }
         return;
@@ -986,7 +1037,8 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
     {
         if (Tide::Decide(Slot, GS->Shards, FVector::Dist(GetActorLocation(), {4000, 0, 100}), GS->Verdict))
         {
-            GS->OnTide(); GS->Persist();
+            if(!GS->Persist()){ GS->Verdict=0; return; }
+            GS->OnTide();
             GS->ForceNetUpdate();
         }
         return;
@@ -1025,7 +1077,7 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
     {
         Unit->Wake = Now + 24;
         ++Seals;
-        if(GS->Shards<3){ ++GS->Shards; GS->Persist(); }
+        if(GS->Shards<3){ ++GS->Shards; if(!GS->Persist()) --GS->Shards; }
     }
 }
 void ATidekeeper::Flash_Implementation(int32 Slot, ATidekeeper *Unit)
@@ -1447,11 +1499,15 @@ void ABellHUD::DrawHUD()
             TEXT("The old road forks. The high trail and the salt road meet again at the watchtower.");
     }
     if(GS->Names==2){
-        const auto Road=SignalStory(GS,Here,P->GetActorRotation().Yaw);
+        const auto Road=SignalStory(GS,Here,PlayerOwner->GetControlRotation().Yaw);
         Goal=Road.Goal;
         Clue=Road.Clue;
         if(!Road.Place.IsEmpty()) Place=Road.Place;
-        if(!P->FocusUnit && !Road.Guide.IsEmpty()){
+        else if(Here.Y>75000 && X>-106000) Place=X< -11000?TEXT("Register road"):TEXT("Salt road");
+        else if(X< -108000) Place=TEXT("High road");
+        else if(X< -5100 && Here.Y<35000 && FMath::Abs(Here.Y-100.*Coast::Ridge(X/100.))<3200) Place=TEXT("Windward");
+        else if(Here.Y>5100) Place=TEXT("Salt road");
+        if(!Road.Guide.IsEmpty() && P->Health>0){
             Panel(W/2-128,26,256,30);
             Center(Road.Guide,TextGold,W/2,33);
         }

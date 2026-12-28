@@ -37,7 +37,9 @@ After the choice, find Ista by the well if the market stayed dry. If you flooded
 
 After the memorial, follow the stone lane west past the last house. Turn north at the apron and follow the winding salt road to Brinefold. Look for fourteen wedding rings sewn into Vey’s net. Stand within 3.2 metres of Vey with a clear line of sight and press E. A light appears in the gauge and on the market bell tower.
 
-Double back to the west fork. Follow the register road to Tomas at Widow’s Fold and light the second beacon. Take the high road south to Sen at High Watch. Look for the salt line above the valley. Press E beside Sen to hear what the village traded. The same three beacons answer either verdict, with a different closing line for each shore. The guide shows the next turn and straight-line distance to the current keeper.
+Double back to the west fork. Follow the register road to Tomas at Widow’s Fold and light the second beacon. Take the high road south to Sen at High Watch. Look for the salt line above the valley. Press E beside Sen to hear what the village traded. The same three beacons answer either verdict, with a different closing line for each shore. The top-centre guide points along the road and shows the distance to its next marker. The objective beside the clock shows the straight-line distance to the keeper. A returning player can pick up the party’s current objective from the west gate. Selecting a companion keeps the interaction prompt visible.
+
+There are twelve places to read along these roads. At the toll shelter, look for the cost of bringing a name inland. At the paired cups, look for the one that went dark. Follow the white salt bands up the three gauges. Compare the height of the last one with the valley below.
 
 ## Beyond the market
 

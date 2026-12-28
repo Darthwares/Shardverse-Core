@@ -1,9 +1,29 @@
 #include "../Source/Shardverse/TideRules.h"
 #include <cassert>
 #include "../Source/Shardverse/Region.h"
+#include "../Source/Shardverse/RoadDirections.h"
 using namespace Tide;
 int main()
 {
+    const Coast::Directions directions;
+    // Rejoining in the market or at an earlier keeper must lead to the
+    // requested keeper without doubling back at the fork or the west gate.
+    const double keepers[][2]={{Coast::Strand(1160)+2.5,1160},{-1157.5,Coast::Fork(-1160)},{-1157.5,Coast::Ridge(-1160)}};
+    for(int i=0;i<3;i++){
+        assert(directions.toward(0,0,i).road==Coast::Road::Gate);
+        for(int start=-1;start<i;start++){
+            double x=start<0?0:keepers[start][0], y=start<0?0:keepers[start][1];
+            int steps=0;
+            while(std::hypot(x-keepers[i][0],y-keepers[i][1])>15.5){
+                auto next=directions.toward(x,y,i);
+                const double length=std::hypot(next.x-x,next.y-y);
+                assert(length>0.5 && ++steps<4000);
+                x+=(next.x-x)/length;
+                y+=(next.y-y)/length;
+                if(x< -50 || y>60) assert(Coast::Trail(x,y)<3.);
+            }
+        }
+    }
     assert(!ValidHistory(2,1,0) && !ValidHistory(3,0,1) && !ValidHistory(3,2,3));
     for(int choice:{1,2}){
         for(int n=0;n<=3;n++){

@@ -91,3 +91,9 @@ Review the face in diffuse daylight and side light. Keep signs of weathering vis
 After reviewing the design, complete the rig and texture prerequisites in Creator. Save and close the asset. Run [AssembleNera.py](../Tools/CharacterStudio/AssembleNera.py) from the private editor's Python console. It requests UE Optimized at Medium with wardrobe validation. It stops if a previous assembly or shared Common folder exists. Keep local editions backed up. The script does not request a cloud rig, publish content or enable the assembled Blueprint in Bellwater.
 
 The local Unreal 5.9 Python commandlet accepted the skin, iris and assembly settings. Its optional-content check returned false. No character source, final clothing, generated rig, expression take or assembled Blueprint was verified. The player still uses the template until an approved assembly passes the checks above.
+
+### Roads and western landmarks
+
+The ground material uses the shared leafy grass and mossy cobblestone textures. Both terrain meshes sample the same mask in world space. The path follows the actual terrain, including across triangle boundaries. This replaces the separate courses of stone that previously dipped under the western surface. The public cart, stall and well remain available when the local Provençal cart, barn and shrine are absent.
+
+To rebuild the mask after changing the road curves, compile [RoadMask.cpp](../Tools/RoadMask.cpp) as C++20. Its header gives the bake command. Execute [RoadSurface.py](../Tools/RoadSurface.py) in the Unreal editor to regenerate T_LanternRoad and M_Reach. The 4,096-square linear mask has one sample per half metre. Its origin is (−1,664, −448) metres. Verify the Linear Grayscale sampler with a rendered Metal launch. A headless import alone cannot catch shader failures.

@@ -4,6 +4,7 @@
 void DressCoast(AActor* Land)
 {
     BuildOutposts(Land);
+    WesternCollision(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);
     auto Rand=[&](float A,float B){return R.FRandRange(A,B);};
@@ -210,41 +211,35 @@ void DressCoast(AActor* Land)
     if(Cliff) Cliff->SetCullDistances(49000,68000);
     if(Stone) Stone->SetCullDistances(12000,16500);
     if(Shrine) Shrine->SetCullDistances(16000,24000);
-    // Road surfaces follow the same four curves as the terrain. Local tangent aligns each course.
-    auto* Path=Scatter(TEXT("/Engine/BasicShapes/Cube"),true);
-    Path->SetMaterial(0,Finish(TEXT("Block")));
-    Path->SetCullDistances(11000,18000);
-    Path->SetCastShadow(false);
-    Path->SetAffectDistanceFieldLighting(false);
-    auto& Courses=Batches.FindChecked(Path);
+    // M_Reach paints the road into the ground. Only verge planting remains here.
     auto Route=[&](auto Point,double From,double To){
         for(double T=From;T<To;T+=2.){
             FVector A=Point(T),B=Point(T+2.);
-            A.Z=Coast::Height(A.X,A.Y); B.Z=Coast::Height(B.X,B.Y);
+            A.Z=SettlementGround(A.X,A.Y); B.Z=SettlementGround(B.X,B.Y);
             if(A.Z<-.3) continue;
             if(T>70){
                 const FVector Side=FVector::CrossProduct((B-A).GetSafeNormal(),FVector::UpVector).GetSafeNormal();
                 auto Verge=[&](UInstancedStaticMeshComponent* Set,double Offset,double Scale,double Sink){
                     auto P=A+Side*Offset;
                     if(Coast::Trail(P.X,P.Y)<2.3 || InVillage(P.X,P.Y)) return;
-                    P.Z=Coast::Height(P.X,P.Y);
+                    P.Z=SettlementGround(P.X,P.Y);
                     Plant(Set,P*100-FVector(0,0,Sink),Scale);
                 };
                 const double Sign=Rand(-1,1)>0?1.:-1.;
                 const double Density=FMath::Sin(T*.035);
                 if(Density>-.75){
                     Verge(Moss,Sign*Rand(4,8),Rand(.51,1.28),20);
-                    Verge(Bush,Sign*Rand(3.6,6.9),Rand(.61,1.4),9);
+                    if(Rand(0,1)<.4) Verge(Bush,Sign*Rand(4.4,8.6),Rand(.53,1.19),9);
                     Verge(Fern,Sign*Rand(3.1,5.),Rand(.39,.97),6);
                     if(Rand(0,1)<.25) Verge(A.Z>95?Pine:Birch,Sign*Rand(9,28),Rand(.85,1.8),52);
                 }
                 if(Rand(0,1)<.1) Verge(Stone,-Sign*Rand(4.5,10),Rand(6,14),41);
                 for(int I=0;I<3;I++){
                     Verge(Grass,-Sign*Rand(2.45,4.8),Rand(2,5),2);
-                    Verge(Density>0?Poppy:Iris,Sign*Rand(2.65,4.1),Rand(.21,.47),6);
+                    Verge(Grass,Sign*Rand(2.45,7.8),Rand(2.1,5.6),2);
+                    if(Rand(0,1)<.46) Verge(Density>0?Poppy:Iris,Sign*Rand(2.85,6.7),Rand(.16,.36),4);
                 }
             }
-            Courses.Emplace((B-A).Rotation(),(A+B)*50-FVector(0,0,7),FVector((B-A).Size()+.18,4.4,.19));
         }
     };
     Route([](double T){return FVector(-T,Coast::Ridge(-T),0);},15,1490);
@@ -361,6 +356,7 @@ void DressCoast(AActor* Land)
     }
     for(double X:{12.,15.,18.}) Garden(2,X,-12,25);
     for(auto* Set:{Moss,Roots,Barrel,Jar})if(Set)Set->SetCullDistances(6000,11500);
+    #include "WesternRoad.inl"
     int32 Total=0, Clustered=0;
     for(auto& Batch:Batches){
         if(Batch.Value.IsEmpty()) continue;

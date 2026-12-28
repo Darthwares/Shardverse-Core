@@ -31,7 +31,7 @@ UE_ROOT="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 
 The initial crossing stranded the automated walker. A fixed stone landing closed the gap. Tests using the old Bellwater1 saves also reached both witnesses. The public art set launched separately without marketplace content. A second local client joined the normal host. Visual review caught an incorrect direction at zero distance and an opaque flooded road.
 
-The Lantern Road adds three keepers and three shared beacons. Next, walk the two western legs with a companion, including the steep approach to the register and the return from High Watch. A second physical machine, interrupted writes, death and return during an encounter, the performance of the full circuit, final character art and a packaged distribution still need validation. The public CI job runs the creator and portable native checks. The Unreal tests run locally.
+The Lantern Road adds three keepers and three shared beacons. Next, walk back from High Watch along the ridge with a companion and test rejoining at the market during each stage. A second physical machine, interrupted writes, death and return during an encounter, the performance of the full circuit, final character art and a packaged distribution still need validation. The public CI job runs the creator and portable native checks. The Unreal tests run locally.
 
 ## Balanced profile measurements
 
@@ -63,8 +63,20 @@ A separate checkout using only the public art and engine templates also built an
 | Area | Result | Evidence |
 |---|---|---|
 | Shared world history | Passed locally | Both verdicts, memorial, late clients and restart passed on loopback. The separate flood save restored all three lanterns. |
-| Region traversal | Partial | The northern return route passed. The western legs have staged visits only. |
+| Region traversal | Partial | The northern return route passed. Two visitors walked from Brinefold to the register and onward to High Watch. The return to market via the ridge is still open. |
 | Art review | Partial | Surveyed all three keepers with and without the local packs. Both sets have 21 collision footprints. The private build uses 19 local facades. The public build falls back to the shared models. The rampart now has a stone interior and keepers face the road. Widow’s Fold still loses detail against the bright horizon. |
 | Character | Blocked | The Unreal Python settings check passed. Creator Core Data is missing, so all gameplay tests used the template character. |
 | Remote play | Untested | Both network clients ran on one Mac. |
 | High Watch frame budget | Passed locally | M4 Pro, 24 GB, Balanced at 1440×900 with local packs, fixed camera and template character. After 550 warmup frames, 1,700 samples averaged 45.0 fps at the cap. Frame time p95 was 22.41 ms and GPU time p95 was 18.50 ms. This excludes travel and combat. |
+
+## Western road checks
+
+* `Tests/Journey.command west` starts an isolated world with Brinefold lit. Only the initial spawn is staged. Two local network clients use movement input. The first visitor lights the register, the second lights High Watch, and both must see three signals before the server save is checked. This took about 7 minutes 26 seconds from the first departure. This run preceded the addition of roadside collision.
+* `Tests/Journey.command clearance` passed on the updated dedicated server. A trace and capsule check at one-metre intervals on three tracks covered the register, high road and ridge. All 9,039 samples passed. This checks open space and slope, not the feel of movement or collisions inside a stop.
+* `Tests/Journey.command fault` blocks a disposable save’s staging path, checks that the earlier file survives, allows a retry and verifies the lit gauge. It also loads a deliberately inconsistent history and compares the preserved bytes. Both passed. A power loss during replacement remains untested.
+* `Tests/Duel.cpp` follows the directions from the market and earlier keepers in one-metre steps. The first implementation could turn a visitor back at the west gate. Add regression starts here whenever the roads change.
+* Add `-BellWesternSurvey` to the `-BellRoadSurvey` command for staged views of the toll shelter, paired cups, wreck and two tide gauges. Review included daylight and a night squall. The cart now rests on the slope and the paving follows the collision surface. Some banks still lack understory and deep shadows obscure details at a distance.
+
+With the terrain material and roadside stops installed, the High Watch benchmark passed again on the same M4 Pro at 1440×900 Balanced. The 1,700 warmed frames averaged 22.23 ms at the 45 fps cap. Frame time p95 was 22.38 ms, GPU p95 18.80 ms, game thread p95 1.44 ms and render thread p95 2.63 ms. This is a stationary view, not a full journey measurement.
+
+The five views were also rendered from a fresh source export with only the engine template resources supplied locally. The public fallback reported 12 groups, three gauges and zero Provençal facades. The stall, well, cart and both upper gauges were visible. Some shadows and sparse vegetation remain evident in the public set.

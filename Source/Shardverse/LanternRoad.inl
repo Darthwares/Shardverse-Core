@@ -97,30 +97,56 @@ FRoadStory SignalStory(const ATideState* State,FVector Here,double Yaw)
             TEXT("Lysa's door stands open. On the flooded threshold, two sets of wet footprints lead inside.");
     }else{
         const FVector Delta=State->Stations[Stage]-Here;
-        R.Goal=FString::Printf(TEXT("%s    %d / 3"),Names[Stage],Stage);
+        R.Goal=FString::Printf(TEXT("%s   %.0f m   %d / 3"),Names[Stage],Delta.Size2D()/100.,Stage);
         R.Clue=Hints[Stage];
-        // Aim down the road instead of directing the player through a house.
-        const double X=Here.X*.01, Y=Here.Y*.01;
-        FVector Aim=Delta;
-        const TCHAR* Label=Locals[Stage];
-        auto Bend=[&](double A,double B,const TCHAR* Name){
-            Aim=FVector(100.*A-Here.X,100.*B-Here.Y,0.);
-            Label=Name;
-        };
-        if(Stage==0 && Y<39 && X>-45 && X<115){
-            if(X>-29 && Y<13) Bend(-31.5,0,TEXT("West gate"));
-            else Bend(-31.5,40,TEXT("North turn"));
-        }else if(Stage==0 && Y<54 && X>-45) Bend(Coast::Strand(56),56,TEXT("Salt road"));
-        else if(Stage==0 && Y>=54 && Y<1145) Bend(Coast::Strand(Y+14),Y+14,TEXT("Salt road"));
-        else if(Stage==1 && X>-111 && Y>1105) Bend(-54,1103,TEXT("West fork"));
-        else if(Stage==1 && X>-1145) Bend(X-14,Coast::Fork(X-14),TEXT("Register road"));
-        else if(Stage==2 && Y>Coast::Ridge(-1160)+15) Bend(-1160,Y-14,TEXT("High road"));
+        static const Coast::Directions Directions;
+        const auto Next=Directions.toward(Here.X*.01,Here.Y*.01,Stage);
+        constexpr const TCHAR* RoadNames[]={TEXT("West gate"),TEXT("North turn"),TEXT("Salt road"),
+            TEXT("Register road"),TEXT("High road"),TEXT("Ridge road"),TEXT("Net yard")};
+        const bool Near=Delta.Size2D()<1550.;
+        const FVector Aim=Near?Delta:FVector(100*Next.x-Here.X,100*Next.y-Here.Y,0);
+        const TCHAR* Label=Near?Locals[Stage]:RoadNames[int(Next.road)];
+        if(!Near && Next.road==Coast::Road::Ridge)
+            R.Clue=TEXT("The wind is carrying voices down the ridge. Follow the old ascent west.");
+        if(!Near && Next.road==Coast::Road::Gate)
+            R.Clue=TEXT("Leave the market by the stone lane west of the well.");
         const double Angle=FRotator::NormalizeAxis(Aim.Rotation().Yaw-Yaw);
         const TCHAR* Turn=FMath::Abs(Angle)>155?TEXT("Behind"):FMath::Abs(Angle)<22?TEXT("Ahead"):Angle>0?TEXT("Right"):TEXT("Left");
-        R.Guide=FString::Printf(TEXT("%s   %s   %.0f m"),Turn,Label,Delta.Size()/100.);
+        R.Guide=FString::Printf(TEXT("%s   %s   %.0f m"),Turn,Label,Aim.Size2D()/100.);
         if(Delta.Size()<=320){
             R.Guide=FString::Printf(TEXT("E    Light the beacon with %s"),Locals[Stage]);
             R.Clue=Stories[Stage];
+        }
+    }
+    // A player can read the register in reverse by travelling back. These
+    // are physical observations, independent of the order of guild progress.
+    constexpr const TCHAR* Places[]={
+        TEXT("Salt wagons"),TEXT("Toll shelter"),TEXT("Twin cups"),TEXT("First gauge"),
+        TEXT("The spill"),TEXT("Dry customs"),TEXT("Last offering"),TEXT("High wreck"),
+        TEXT("Old hospice"),TEXT("Second gauge"),TEXT("Empty shrine"),TEXT("Sky tide")};
+    constexpr const TCHAR* Evidence[]={
+        TEXT("The cart carries salt inland. Two sets of boot prints lead away from it."),
+        TEXT("The toll board charges one copper for a passenger. A name travels free."),
+        TEXT("Two cups marked V and L. The flame in the second has gone out."),
+        TEXT("The lowest brass band is worn smooth by hands. The salt reaches above it."),
+        TEXT("A barrel cracked in the fall. Inside, folded marriage papers are turning to pulp."),
+        TEXT("A rule cut into the post reads, 'Count the living before you count the dead.'"),
+        TEXT("The unlit cup holds a roll of paper. Fourteen signatures. One thumbprint."),
+        TEXT("The wheel has a strand of kelp wound tight around its axle."),
+        TEXT("Someone has carved the shore into the wall, high above the sleeping ledge."),
+        TEXT("The salt line here is higher. A child's height marks stop just beneath it."),
+        TEXT("The watch abandoned the shrine. Someone still fills the cups."),
+        TEXT("The highest tide mark faces the valley. Whatever rose here came from inland.")};
+    static_assert(UE_ARRAY_COUNT(Places)==UE_ARRAY_COUNT(Western::Stops));
+    static_assert(UE_ARRAY_COUNT(Evidence)==UE_ARRAY_COUNT(Western::Stops));
+    for(int I=0;I<int(UE_ARRAY_COUNT(Western::Stops));++I){
+        const auto& Stop=Western::Stops[I];
+        const auto Side=FVector::CrossProduct(FVector::UpVector,Western::Direction(Stop.Course));
+        const auto Site=Western::RoadPoint(Stop.Course)+Side*(Stop.Side*10.5);
+        if(FVector::DistSquared2D(Here,Site*100.)<2400.*2400.){
+            R.Place=Places[I];
+            R.Clue=Evidence[I];
+            break;
         }
     }
     for(int I=0;I<3;++I){
