@@ -171,3 +171,11 @@ The public houses flank the passage in both asset sets. The other buildings keep
 The linen is original work. Run [DyeLinen.mjs](../Tools/DyeLinen.mjs) with @gltf-transform/core 4.5.1 installed beside the generator. Stage DyeLinen.glb, T_LinenBlue.tga and T_LinenRed.tga under /tmp/BellwaterLinen. Run [DyeImport.py](../Tools/DyeImport.py) from the project in Unreal with Python and Editor Scripting Utilities enabled. This replaces the generated linen and builds the two linen materials through the same graph builder as the wedding cloths. Both sides of the folded mesh have a zero vertical UV at the pole so the fold stays fixed. The two hanging hems have different lengths. The racks follow the hillside contour and the two posts of each rack share a rail height.
 
 When replacing a building, check its doorway at player scale and update the landing offsets if needed. Keep the same movement bases on client and host. Run the doors survey in both asset sets and walk from each street to its landing. Keep the route between the vats open.
+
+### Last Ferry
+
+The overturned hull, its two eyes and the embroidered wave pattern are original work. The inside uses the existing wood_table_001 diffuse map. The twelve trees and undergrowth use the same public Market and Bank assets as the rest of the road.
+
+Run [Ferry.mjs](../Tools/Ferry.mjs) from an empty /tmp/BellwaterFerry directory using the same @gltf-transform/core installation as the folded linen. [FerryImport.py](../Tools/FerryImport.py) imports both outputs in Unreal with Python and Editor Scripting Utilities enabled. It rebuilds the material, binds it to the mesh and enables two-sided triangle collision. Keep the two-sided setting on the body as well as on the material. The camera and visibility tests look through opposite sides of the hull. Reimporting the bare GLB loses those settings.
+
+The gunwale spans 11 m. Across each half of the boat its width falls with the 2.4 power of distance from the centre. Changing this profile means revisiting [Ferry.inl](../Source/Shardverse/Ferry.inl), the shelter beams in [FerryBank.inl](../Source/Shardverse/FerryBank.inl) and the rain mask in [Squall.py](../Tools/Squall.py). Rebuild M_Squall in the editor after editing that graph. Its rain shadow follows the wind back to the gunwale. This is an approximation of the boat outline, specific to this one roof.

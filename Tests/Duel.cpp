@@ -7,8 +7,17 @@
 #include "../Source/Shardverse/RoadDirections.h"
 #include "../Source/Shardverse/WatchSchedule.h"
 using namespace Tide;
+static float RainAt(float Along,float Across,float Height,float DriftX=0.f,float DriftY=0.f)
+{
+    using std::max; using std::min; using std::pow; using std::abs; using std::sqrt;
+#include "../Source/Shardverse/FerryRain.inl"
+}
 int main()
 {
+    assert(RainAt(0,0,175)==0 && RainAt(0,0,207)==1);
+    assert(RainAt(500,132,-100)==1 && RainAt(500,15,-100)==0);
+    assert(RainAt(0,205,-220,0,-.2f)==0 && RainAt(0,175,-220,0,.2f)==1);
+    assert(RainAt(0,0,-220,.18f,.13f)==0 && RainAt(0,400,-220,.18f,.13f)==1);
     // Verify both triangle orientations and both sides of the 2 m / 8 m seams.
     for(int i:{-73,-7,-6,0,5,6,73}) for(int j:{-7,-6,0,5,6,72}){
         const Coast::SoilTile tile(i,j);

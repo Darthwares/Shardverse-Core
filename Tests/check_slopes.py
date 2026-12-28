@@ -9,6 +9,7 @@ import sys
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
 walk = len(sys.argv)>4 and sys.argv[4]=="walk"
+ferry = len(sys.argv)>4 and sys.argv[4]=="ferry"
 doors = len(sys.argv)>4 and sys.argv[4]=="doors"
 yard = len(sys.argv)>4 and sys.argv[4]=="yard"
 orchard = len(sys.argv)>4 and sys.argv[4]=="orchard"
@@ -58,6 +59,11 @@ if orchard:
             sys.exit("Orchard route drift")
     if float(stops[-1][3])-float(stops[0][3])<1800 or stops[-1][1:3]!=stops[-2][1:3]:
         sys.exit("Orchard ascent or paired camera failure")
+elif ferry:
+    places = ["North lane","Painted eyes","Keel","Ribs","Homeward","Leaving town","Watch lights"]
+    hours = [8,14,11,11,8,14,19.5]
+    if "Brinefold ferry fitted" not in data or "North bank trees 12" not in data:
+        sys.exit("Missing Brinefold ferry or shelter grove")
 elif doors:
     places = ["South steps", "East steps", "Mill", "North house", "West steps", "Dyers court", "Blue vat", "Wax name", "Return"]
     hours = [9, 8, 14, 14, 14, 8, 14, 14, 8]
@@ -80,7 +86,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
-kind = "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
+kind = "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:

@@ -85,3 +85,7 @@ At the bend below Brinefold, look for seven cloths across the road. Pass underne
 ### Dyers’ Court
 
 Stand by Vey and look west for a wide staircase between two blue roofs. Walk up between the lamps and through the workshops. The court behind them is where the village dyes its wedding cloths. Look at the board on the blue vat before lighting the beacon, then come back after Vey remembers his wife. The court is an optional detour. The house doors along the road are closed.
+
+### Last Ferry
+
+Follow the cobbles north from Vey, past the west workshops. Look up between the pines for a boat with an eye on each end. Step between the four posts and face back into town. Visit before and after the first signal to learn who painted the ferry. The two lamps hanging from the boat are ordinary fishing lights. The four lamps on the wedding line tell you whether the signal is lit.

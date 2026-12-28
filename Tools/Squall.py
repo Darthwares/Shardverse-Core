@@ -1,5 +1,6 @@
 """Build the rain material and install the rain response after a terrain rebake."""
 import unreal as u
+from pathlib import Path
 
 root = '/Game/Bellwater/Surfaces/'
 lib = u.EditorAssetLibrary
@@ -103,7 +104,27 @@ alpha=multiply(profile,fade,-905,0)
 strength=parameter('Downpour',-860,250)
 opaque=node('DepthFade',-580,350,fade_distance_default=45.)
 filtered=multiply(multiply(alpha,strength,-530,50),opaque,-230,50)
-output(multiply(filtered,blend,690,50),prop.MP_OPACITY)
+# Follow falling water backwards to the ferry rail. Only hide the rain
+# beneath the boat, including the slight drift beyond its leeward side.
+relative=node('Subtract',-320,900)
+connect(node('WorldPosition',-900,700),relative,'A')
+connect(node('VectorParameter',-900,1010,parameter_name='FerryRail',
+             default_value=u.LinearColor(0,0,-100000,1)),relative,'B')
+mask=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Source/Shardverse/FerryRain.inl'
+cover=node('Custom',190,850,output_type=u.CustomMaterialOutputType.CMOT_FLOAT1,
+           description='Last Ferry rain shadow',inputs=[],code="""
+float2 AcrossAxis=float2(-Axis.y,Axis.x);
+float Along=dot(Delta.xy,Axis.xy);
+float Across=dot(Delta.xy,AcrossAxis);
+float Height=Delta.z;
+float DriftX=dot(float2(-.2,.1),Axis.xy);
+float DriftY=dot(float2(-.2,.1),AcrossAxis);
+"""+mask.read_text())
+for pin,source in (('Delta',relative),('Axis',node('VectorParameter',-300,1200,
+        parameter_name='FerryAxis',default_value=u.LinearColor(1,0,0,1)))):
+    edit.add_custom_input(cover,pin)
+    connect(source,cover,pin)
+output(multiply(multiply(filtered,blend,690,50),cover,905,130),prop.MP_OPACITY)
 output(node('Constant3Vector',-540,-215,constant=u.LinearColor(.86,1.12,1.42,1)),prop.MP_EMISSIVE_COLOR)
 assert lib.save_loaded_asset(mat,False)
 u.log('Squall material saved')

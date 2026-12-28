@@ -417,6 +417,45 @@ void ATideState::BeginPlay()
         for(double Lane:{-.75,0.,.75})
             for(int X=-48;X>=-127;--X) Test(X,Coast::Orchard::Row+Lane);
         UE_LOG(LogTemp,Display,TEXT("Orchard clearance faults %d of %d"),Faults-MainFaults,Checks-MainChecks);
+        const int BeforeFerry=Faults, CountBeforeFerry=Checks;
+        for(double Lane:{-1.5,0.,1.5})
+            for(int Y=1164;Y<=1206;++Y) Test(Coast::Strand(Y)+Lane,Y);
+        for(double Lane:{-.7,0.,.7})
+            for(int I=-12;I<=12;++I){
+                auto P=Ferry::Point(I*.5,Lane);
+                Test(P.X,P.Y);
+            }
+        UE_LOG(LogTemp,Display,TEXT("Ferry clearance faults %d of %d"),Faults-BeforeFerry,Checks-CountBeforeFerry);
+        int RoofHits=0;
+        for(double X:{-3.1,-1.1,.3,1.6,3.2})
+            for(double Y:{-.47,.47}){
+                const FVector Start=Ferry::Point(X,Y)*100.+FVector(0,0,170);
+                const FVector AboveRoof=Start+FVector(0,0,700);
+                for(bool Up:{true,false}){
+                    FHitResult BeamHit;
+                    if(GetWorld()->LineTraceSingleByChannel(BeamHit,Up?Start:AboveRoof,Up?AboveRoof:Start,
+                            Up?ECC_Camera:ECC_Visibility) && BeamHit.GetComponent() &&
+                            BeamHit.GetComponent()->GetFName()==TEXT("LastFerry") &&
+                            BeamHit.ImpactPoint.Z>Start.Z+100.) ++RoofHits;
+                }
+            }
+        UE_LOG(LogTemp,Display,TEXT("Ferry roof hits %d of 20"),RoofHits);
+        int Edges=0;
+        const auto* Arm=GetDefault<USpringArmComponent>();
+        for(double Sign:{-1.,1.}){
+            for(const auto& Sample:{FVector2D(5.,.09),FVector2D(.4,1.54),FVector2D(5.,1.14),FVector2D(.4,2.38)}){
+                const auto Feet=Ferry::Point(Sign*Sample.X,Sign*Sample.Y);
+                const auto Start=Feet*100.+FVector(0,0,155);
+                FHitResult Hit;
+                const bool Blocks=GetWorld()->SweepSingleByChannel(Hit,Start,Start+FVector(0,0,650),
+                    FQuat::Identity,Arm->ProbeChannel,FCollisionShape::MakeSphere(Arm->ProbeSize));
+                const bool Under=Sample.Y<.2 || (Sample.X<1. && Sample.Y<1.7);
+                if(Blocks==Under && (!Blocks || (Hit.GetComponent() &&
+                        Hit.GetComponent()->GetFName()==TEXT("LastFerry"))) &&
+                        Ferry::Inside(Feet)==Under && !Ferry::Inside(Feet+FVector(0,0,9))) ++Edges;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Ferry spring arm and shelter boundary %d of 8"),Edges);
         const int BeforeYard=Faults;
         const int CountBeforeYard=Checks;
         for(double Lane:{-1.5,0.,1.5})
@@ -483,6 +522,10 @@ void ATideState::BeginPlay()
         Rain->SetVisibility(false);
         Rain->SetBoundsScale(2.f);
         Squall=UMaterialInstanceDynamic::Create(Finish(TEXT("Squall")),Rain);
+        const auto Shelter=Ferry::Point(0,0)*100.;
+        const auto Axis=Ferry::Bearing.Vector();
+        Squall->SetVectorParameterValue(TEXT("FerryRail"),FLinearColor(Shelter.X,Shelter.Y,Ferry::Rail()*100.,1));
+        Squall->SetVectorParameterValue(TEXT("FerryAxis"),FLinearColor(Axis.X,Axis.Y,0,1));
         Rain->SetMaterial(0,Squall);
         // One upload. The material advances each streak along this same vector.
         const FVector Fall=FVector(.2,-.1,-1.).GetSafeNormal();
@@ -928,7 +971,8 @@ void ATidekeeper::Controls()
         }
         const bool bYard=FParse::Param(FCommandLine::Get(),TEXT("BellYardSurvey"));
         const bool bDoors=FParse::Param(FCommandLine::Get(),TEXT("BellDoorSurvey"));
-        if(bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+        const bool bFerry=FParse::Param(FCommandLine::Get(),TEXT("BellFerrySurvey"));
+        if(bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
             struct FSlopeView {
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
@@ -964,7 +1008,17 @@ void ATidekeeper::Controls()
                 {TEXT("Wax name"),VatView.X,VatView.Y,-10,-75,14,1},
                 {TEXT("Return"),Village-12.,1175.,-4,-54,8,1}
             };
-            const auto Views=bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
+            const auto Berth=Ferry::Point(0,0);
+            const FSlopeView North[]={
+                {TEXT("North lane"),Coast::Strand(1197),1197,-6,-44,8,0},
+                {TEXT("Painted eyes"),Coast::Strand(1181)+1.,1181,3,180,14,0},
+                {TEXT("Keel"),Berth.X,Berth.Y,-5,-56,11,0},
+                {TEXT("Ribs"),Berth.X,Berth.Y,23,-56,11,1},
+                {TEXT("Homeward"),Village-12.,1175.,-4,-54,8,1},
+                {TEXT("Leaving town"),Village-5.,1168.,-3,129,14,1},
+                {TEXT("Watch lights"),Coast::Strand(1181),1181,3,180,19.5,1}
+            };
+            const auto Views=bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
             const int Scene=SurveyStep/2;
             if(Scene>=Views.Num()){ PC->ConsoleCommand(TEXT("quit")); return; }
             const auto& View=Views[Scene];
@@ -982,7 +1036,7 @@ void ATidekeeper::Controls()
                 if(bYard && !CheckVowLamps(S,View.Signals>0))
                     UE_LOG(LogTemp,Error,TEXT("Brinefold lamp state failed"));
                 UE_LOG(LogTemp,Display,TEXT("%s survey %d %s at %s hour %.2f storm %.2f grounded %d"),
-                    bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
+                    bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
                     Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
                     GetCharacterMovement()->IsMovingOnGround());
                 FScreenshotRequest::RequestScreenshot(true);
@@ -1829,6 +1883,11 @@ void ABellHUD::DrawHUD()
         Clue=Court.X>-3.?TEXT("Two colours for a wedding. Nessa leaves the binding thread undyed.") :
             GS->Signals>0?TEXT("LYSA. Written in wax on the blue vat, in a child's unsteady hand.") :
             TEXT("The blue vat is still warm. Under the stain you can feel the ridges of a name.");
+    }
+    if(Ferry::Inside(Here*.01)){
+        Place=TEXT("Last Ferry");
+        Clue=GS->Signals>0?TEXT("Lysa painted the eyes. Vey turns his lamp towards them each evening.") :
+            TEXT("The boat has been ashore for years. Someone still oils the wood around its eyes.");
     }
     if(Coast::Orchard::Visit(X*.01,Here.Y*.01)){
         Place=TEXT("Kin Orchard");
