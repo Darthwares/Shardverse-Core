@@ -292,6 +292,39 @@ void DressCoast(AActor* Land)
     Lantern(0,-11,12,221);
     Lantern(0,11,10,218);
 
+    // The striped awning covers the line maker's counter. Register the
+    // stock in the existing timber, brass and dye batches. Local cm.
+    if(Fronts.NetStall.IsSet()){
+        const auto& Stall=Fronts.NetStall.GetValue();
+        auto Stock=[&](int Kind,double X,double Y,double Z,FVector Size,FLinearColor Dye){
+            Put(Kind,Stall.TransformPosition(FVector(X,Y,Z)),Size,Dye,Stall.Rotator());
+        };
+        Stock(0,-49,0,90,{80,270,8},Oak);
+        for(double Y:{-123.,123.}) Stock(0,-66,Y,45,{11,11,93},Oak);
+        for(double Y:{-110.,-36.,40.,110.}) Stock(0,-87,Y,89,{6,10,10},Brass);
+        const FLinearColor Madder(.55,.059,.025);
+        const FLinearColor Colours[]={Sea,Madder,Limestone};
+        for(int I=0;I<6;I++){
+            const double Y=-107+I*26, H=36+9*(I%3),X=-62+8*(I%2);
+            Stock(1,X,Y,94+H*.5,{10,10,H},Wood);
+            Stock(1,X,Y,92+H*.5,{21,21,H-10},Colours[I%3]);
+            for(double Z:{96.,89+H}) Stock(1,X,Y,Z,{25,25,4},Wood);
+            for(double Z:{91+H*.5,96+H*.5}) Stock(1,X,Y,Z,{22,22,2},Brass);
+        }
+        for(int I=0;I<4;I++){
+            const double Z=98+8*I;
+            Stock(0,-53,83,Z,{49,65-2.*I,8},Colours[(I+1)%3]);
+            Stock(0,-78,83,Z,{2,62-2.*I,2},Limestone);
+        }
+        for(double Y:{65.,101.}) Stock(0,-53,Y,110,{53,4,34},Brass);
+        Stock(0,-52,0,203,{9,266,9},Oak);
+        for(double Y:{-94.,-32.,32.,94.}){
+            Stock(1,-52,Y,180,{2,2,42},Wood);
+            Stock(1,-52,Y,164,{23,23,23},Glass);
+            for(double Z:{151.,177.}) Stock(1,-52,Y,Z,{29,29,4},Sea);
+            Stock(3,-52,Y,184,{33,33,12},Brass);
+        }
+    }
     // Brinefold. Fourteen rings glint between the floats on a drying net.
     const FVector RackA=Ground(1,9,3,-.18),RackB=Ground(1,9,10,-.18);
     auto NetPoint=[&](double U,double V){

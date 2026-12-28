@@ -9,6 +9,7 @@ import sys
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
 walk = len(sys.argv)>4 and sys.argv[4]=="walk"
+mend = len(sys.argv)>4 and sys.argv[4]=="mend"
 ferry = len(sys.argv)>4 and sys.argv[4]=="ferry"
 doors = len(sys.argv)>4 and sys.argv[4]=="doors"
 yard = len(sys.argv)>4 and sys.argv[4]=="yard"
@@ -59,6 +60,9 @@ if orchard:
             sys.exit("Orchard route drift")
     if float(stops[-1][3])-float(stops[0][3])<1800 or stops[-1][1:3]!=stops[-2][1:3]:
         sys.exit("Orchard ascent or paired camera failure")
+elif mend:
+    places = ["Bound","Released","Empty net","Crank","Seven fish","Winding gear","Catch at dusk"]
+    hours = [14,14,14,14,14,14.1,19.5]
 elif ferry:
     places = ["North lane","Painted eyes","Keel","Ribs","Homeward","Leaving town","Watch lights"]
     hours = [8,14,11,11,8,14,19.5]
@@ -86,7 +90,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
-kind = "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
+kind = "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
@@ -124,7 +128,7 @@ for line in data.splitlines():
         checked += 1
 if checked != len(places):
     sys.exit("Missing foliage view positions")
-pattern = r'Orchard stop (\d+)' if orchard else kind + r' survey (\d+) (.*?) at .*?hour ([\d.]+) storm ([\d.]+) grounded (\d)'
+pattern = r'Orchard stop (\d+)' if orchard else kind + r' survey (\d+) (.*?) at X=.*?hour ([\d.]+) storm ([\d.]+) grounded (\d)'
 events = re.findall(pattern + r'|Tracing Screenshot "(ScreenShot\d+)"', data)
 if len(events) != 2*len(places):
     sys.exit("Expected matching view and capture pairs")
@@ -153,6 +157,8 @@ for i, name in enumerate(places):
         sys.exit("Unexpected or incomplete screenshot " + str(image))
     captures.append(image)
     print(name, image)
+if mend:
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), captures[2], captures[4], "fish"], check=True)
 if doors:
     subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[6:8], "wax"], check=True)
 if yard:

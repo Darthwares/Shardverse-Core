@@ -23,9 +23,33 @@ func readFrame(_ path: String) -> [UInt8] {
 }
 
 let checkWax = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "wax"
-guard CommandLine.arguments.count == 3 || checkWax else { fatalError("Expected dark and lit yard captures") }
+let fish = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "fish"
+guard CommandLine.arguments.count == 3 || fish || checkWax else { fatalError("Expected dark and lit yard captures") }
 let before = readFrame(CommandLine.arguments[1])
 let after = readFrame(CommandLine.arguments[2])
+if fish {
+    // The matching cameras place each hanging fish 85 pixels apart. Count
+    // newly dyed silk near each eye, away from the swaying tips and the hero.
+    var visible = 0
+    for i in -3...3 {
+        let x = 720 + i*85
+        let y = 367 - i*i*5
+        var count = 0
+        for row in y...(y+58) {
+            for col in (x-25)...(x+25) {
+                let k = (row*1440+col)*4
+                func dye(_ frame: [UInt8]) -> Bool {
+                    let r=Int(frame[k]), g=Int(frame[k+1]), b=Int(frame[k+2])
+                    return i%2 == 0 ? r>92 && r-g>48 && g>b : b>58 && g-r>26 && b-r>32
+                }
+                if dye(after) && !dye(before) { count += 1 }
+            }
+        }
+        print("Fish",i,"new dyed pixels",count)
+        if count >= 160 { visible += 1 }
+    }
+    exit(visible == 7 ? 0 : 1)
+}
 if checkWax {
     // Only the board on the vat should light up. Require
     // bright strokes across its width. An obscured centre fails this check.

@@ -19,7 +19,7 @@ struct Visit {
     double x,y,turn,metres,speed;
     bool walking,lit;
 };
-inline Visit Watch(const Round& r,double seconds,int signals){
+inline Visit Watch(const Round& r,double seconds,int signals,double opened=-1.){
     const auto sky=Climate(seconds);
     const bool night=sky.Light<.08;
     // Change frequency only at watch boundaries. No phase jumps while moving.
@@ -36,6 +36,18 @@ inline Visit Watch(const Round& r,double seconds,int signals){
     const double part=t-(back?period*.5:0.);
     const double travelled=std::clamp(part*r.speed,0.,length);
     const double along=back?1.-travelled/length:travelled/length;
+    // Nessa steps off the main patrol to inspect her winding gear. Begin
+    // only at a fresh pause so a beacon can never move her mid-stride.
+    const double job=part-leg;
+    if(r.site==1 && signals>0 && !back && job>=0. && job<9. &&
+       (opened<0. || seconds-job>=opened)){
+        const double out=std::clamp(job-.9,0.,1.4);
+        const double home=std::clamp(job-6.7,0.,1.4);
+        const double angle=-90.*Ease(0.,.9,job)+90.*Ease(2.3,3.2,job)
+            +90.*Ease(5.8,6.7,job)-90.*Ease(8.1,9.,job);
+        const bool moving=(job>=.9 && job<2.3) || (job>=6.7 && job<8.1);
+        return {r.bx+out-home,r.by,angle,job<6.7?out:home,1.,moving,true};
+    }
     const double facing=(back?1.:0.)+Ease(period*.5-wait-1.1,period*.5-wait,part);
     return {r.ax+(r.bx-r.ax)*along,r.ay+(r.by-r.ay)*along,facing*180.,travelled,
             r.speed,part>=0. && part<leg,night||sky.Storm>.55||signals>=r.signal};

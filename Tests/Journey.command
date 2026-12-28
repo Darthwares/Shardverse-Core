@@ -7,6 +7,7 @@ engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$engine/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
 [[ -x "$editor" && -f Binaries/Mac/libUnrealEditor-Shardverse.dylib ]] || { echo 'Build Bellwater first.'; exit 1; }
 port=17879
+[[ ${1:-} != mend ]] || port=17885
 [[ ${1:-} != court ]] || port=17884
 [[ ${1:-} != homeward ]] || port=17883
 [[ ${1:-} != clearance ]] || port=17882
@@ -48,6 +49,57 @@ expectlog(){
  done
  echo "Missing '$2' in $logs/$1.log"; exit 1
 }
+if [[ ${1:-} == mend ]]; then
+ save=Saved/SaveGames/BellwaterTest.sav
+ echo 'Bellwater3 3 2 2 1' > "$save"
+ cp "$save" "$logs/original.sav"
+ mkdir "$save.next"
+ launch host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellMend
+ expectlog host "listening on port $port"
+ launch release 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 30' -BellMendTo=1
+ expectlog release 'Observed mending 0'
+ expectlog host 'Could not save Bellwater.'
+ expectlog release 'Line preserved during save failure 0'
+ cmp "$save" "$logs/original.sav"
+ rmdir "$save.next"
+ expectlog release 'Observed mending 1'
+ grep -qx 'Bellwater4 3 2 2 1 1' "$save"
+ # The first visitor also tries to crank from the ferry. The guest must
+ # still see the open job before taking it at the stall.
+ cp "$save" "$logs/loose.sav"
+ touch "$save.next.hold"
+ launch wind 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 30' -BellMendTo=2
+ expectlog wind 'Observed mending 1'
+ expectlog wind 'Line preserved during save failure 1'
+ cmp "$save" "$logs/loose.sav"
+ grep -qx 'Bellwater4 3 2 2 1 2' "$save.next"
+ rm "$save.next.hold"
+ expectlog wind 'Observed mending 2'
+ expectlog release 'Observed mending 2'
+ grep -qx 'Bellwater4 3 2 2 1 2' "$save"
+ [[ $(grep -c 'Brinefold mended' "$logs/host.log") == 2 ]]
+ stopgame
+ launch restored '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellMend
+ expectlog restored "listening on port $port"
+ launch late 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 30' -BellMendTo=0
+ expectlog late 'Observed mending 2'
+ stopgame
+ # Restart from the actual intermediate save, before anyone winds the line.
+ cp "$logs/loose.sav" "$save"
+ launch middle '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellMend
+ expectlog middle "listening on port $port"
+ launch guest 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 30' -BellMendTo=0
+ expectlog guest 'Observed mending 1'
+ cmp "$save" "$logs/loose.sav"
+ stopgame
+ echo 'Bellwater4 3 2 2 0 2' > "$save"
+ cp "$save" "$logs/invalid.sav"
+ launch invalid '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port
+ expectlog invalid 'Invalid Bellwater save. Preserving file.'
+ stopgame
+ cmp "$save" "$logs/invalid.sav"
+ exit 0
+fi
 if [[ ${1:-} == court ]]; then
  launch host '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCourtWalk
  expectlog host "listening on port $port"

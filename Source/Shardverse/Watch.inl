@@ -79,7 +79,7 @@ void ATideState::UpdateWatch()
             }
             continue;
         }
-        const auto V=Coast::Watch(Route,Time,Signals);
+        const auto V=Coast::Watch(Route,Time,Signals,NetOpenedAt);
         FVector Feet=Origin+FVector(V.x,V.y,0);
         Feet.Z=Route.site<0?.02:SettlementGround(Feet.X,Feet.Y);
         const double Yaw=FMath::RadiansToDegrees(FMath::Atan2(Route.by-Route.ay,Route.bx-Route.ax));
@@ -182,6 +182,13 @@ void ATidekeeper::Greet()
     const auto& N=Neighbours[I];
     const auto* Words=S->Signals>=Coast::Rounds[I].signal?N.Lit:
         S->Verdict==1?N.Dry:S->Verdict==2?N.Flood:N.Before;
+    if(I==2 && S->Signals>0){
+        Words=S->MendingStep==0?TEXT("My line is caught under the painted boat. Free it at the post facing town.") :
+              S->MendingStep==1?TEXT("Feel it pull? Turn the crank by my stall. Both hands, now.") :
+              TEXT("Lysa cut those fish from scraps. Now I can hear the children again.");
+    }
+    SpokenStep=S->MendingStep;
+    SpokenSignal=S->Signals;
     ResidentLine=FString::Printf(TEXT("%s   /   %s"),N.Name,Words);
     SaidUntil=GetWorld()->GetTimeSeconds()+5.5;
 }

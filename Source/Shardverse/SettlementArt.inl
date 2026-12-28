@@ -25,7 +25,7 @@ constexpr FCoastalPlot Plots[]={
     {1,0,-19,35,6,6,7,TEXT("House_02"),TEXT("blacksmith"),EEntry::House},
     {1,0,21,-80,5,6,5,TEXT("House_02"),TEXT("house_1"),EEntry::House},
     {1,-10,-7,15,3,3,3,nullptr,TEXT("market_stand_1")},
-    {1,5,12,-105,3,3,3,nullptr,TEXT("market_stand_2")},
+    {1,5,12,75,3,3,3,nullptr,TEXT("market_stand_2")},
     {1,24,-10,135,5,5,5,TEXT("House_02"),TEXT("house_1"),EEntry::House},
     // Widow's Fold. Small terraces follow the contours on either side of the ravine.
     {2,-19,4,5,6,6,8,TEXT("House_01"),TEXT("house_1")},
@@ -80,6 +80,8 @@ void BuildOutposts(AActor* Land,Thresholds::FStones& Steps)
             }
         }
         const double Floor=High+.12, Bottom=Low-.40;
+        if(Render && Plot.Site==1 && Plot.Fallback && FCString::Strcmp(Plot.Fallback,TEXT("market_stand_2"))==0)
+            Steps.NetStall=FTransform(Facing,(Centre+FVector(0,0,Floor))*100.);
         auto HitBox=[&](FVector Mid,FVector Extent){
             auto* Hit=NewObject<UBoxComponent>(Land,FName(*FString::Printf(TEXT("OutpostFoundation_%d"),Index++)));
             Hit->SetNetAddressable();

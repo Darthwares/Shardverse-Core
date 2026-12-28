@@ -87,11 +87,22 @@ int main()
             dayOff|=sky.Light>.6 && !v.lit;
             if(v.walking && !previous.walking) ++departures;
             const auto answered=Coast::Watch(route,time,route.signal);
-            assert(answered.lit && answered.x==v.x && answered.y==v.y);
+            assert(answered.lit && answered.y==v.y);
+            if(route.site!=1) assert(answered.x==v.x);
+            else {
+                auto prior=Coast::Watch(route,time-.05,1);
+                assert(std::hypot(answered.x-prior.x,answered.y-prior.y)<=.05501);
+                assert(std::abs(std::remainder(answered.turn-prior.turn,360.))<13.);
+                assert(answered.x>=6. && answered.x<=7.401);
+            }
             previous=v;
         }
         assert(dayOff && nightLit && departures>=72 && departures<=144);
     }
+    const auto& nessa=Coast::Rounds[2];
+    assert(Coast::Watch(nessa,12,0).x==6.);
+    assert(Coast::Watch(nessa,12,1,11).x==6.);
+    assert(std::abs(Coast::Watch(nessa,12,1,6).x-7.4)<.001);
     const Coast::Directions directions;
     // Rejoining in the market or at an earlier keeper must lead to the
     // requested keeper without doubling back at the fork or the west gate.
@@ -111,6 +122,13 @@ int main()
             }
         }
     }
+    for(int index=0;index<=2;index++){
+        assert(ValidHistory(3,1,2,1,index) && ValidHistory(3,2,2,3,index));
+        assert(ValidHistory(3,2,2,0,index)==(index==0));
+        assert(Mend(1,index,255)==(index<2));
+        assert(!Mend(1,index,256) && !Mend(0,index,1) && !Mend(3,index,-1));
+    }
+    assert(!ValidHistory(3,2,2,1,3) && !ValidHistory(3,2,2,1,-1));
     assert(!ValidHistory(2,1,0) && !ValidHistory(3,0,1) && !ValidHistory(3,2,3));
     for(int choice:{1,2}){
         for(int n=0;n<=3;n++){

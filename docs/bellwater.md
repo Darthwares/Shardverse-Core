@@ -53,7 +53,7 @@ The terrain spans 4,032 metres per side including the sea. The Reach and Headlan
 
 ## Saves and limits
 
-The host saves the shared objective count, verdict, memorial progress and lantern count in `Saved/SaveGames/Bellwater.sav`. Bellwater1 histories load with the memorial unfinished. Earlier histories start with no beacons lit. The next successful save writes Bellwater3. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
+The host saves the shared objective count, verdict, memorial progress, lantern count and net repair in `Saved/SaveGames/Bellwater.sav`. Bellwater1 histories load with the memorial unfinished. Bellwater1 and Bellwater2 start with no beacons lit. The host writes Bellwater3 until the line is released, then Bellwater4. Characters, health, class choices, enemies and crate positions reset on restart. Back up the file with the server stopped. To start a different history, move the save outside that folder before restarting. Running a second server against the same save is unsupported.
 
 The launcher copies the mannequin and animation assets from the local Unreal 5.9 Templates and Feature Packs installation to the ignored Content/Characters directory. Players and witnesses use temporary mannequin rigs. The spell effects still need distinct animations for each class. Expressway needs a separately licensed file. The game uses a fallback otherwise.
 
@@ -89,3 +89,15 @@ Stand by Vey and look west for a wide staircase between two blue roofs. Walk up 
 ### Last Ferry
 
 Follow the cobbles north from Vey, past the west workshops. Look up between the pines for a boat with an eye on each end. Step between the four posts and face back into town. Visit before and after the first signal to learn who painted the ferry. The two lamps hanging from the boat are ordinary fishing lights. The four lamps on the wedding line tell you whether the signal is lit.
+
+### Nessa’s blue line
+
+After lighting Brinefold’s beacon, find Nessa beside the net of wedding rings. Press **G** to ask her about the line. The conversation is optional. Follow the north road to the overturned ferry and look for the blue coil on a post under the boat.
+
+1. Stand within reach and press **E** to free the line. The coil disappears from the ferry.
+2. Return to the striped stall beside the fishing net. The brass crank now holds the blue line. Press **E** to wind it and raise the seven cloth fish.
+3. Talk to Nessa again. Watch her rounds between the market and the winding gear.
+
+Friends can split the work. The host saves the state of the line and the hanging fish for everyone. Nobody has to carry a quest item. The next beacon can be lit independently.
+
+Starting the repair upgrades that world's save to Bellwater4. Older builds cannot read this format. Keep a copy before using an older build. The new build still reads Bellwater1, Bellwater2 and Bellwater3.

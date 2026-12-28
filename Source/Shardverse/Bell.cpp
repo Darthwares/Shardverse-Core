@@ -1,4 +1,8 @@
 #include "Bell.h"
+#include "HAL/PlatformFileManager.h"
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
 #include "WatchSchedule.h"
 #include "WestGate.h"
 #if !UE_BUILD_SHIPPING
@@ -107,6 +111,7 @@ UMaterialInterface* Finish(const TCHAR* Name)
     return LoadObject<UMaterialInterface>(nullptr,*(FString(TEXT("/Game/Bellwater/Surfaces/M_"))+Name));
 }
 #include "Coast.inl"
+#include "NetMending.inl"
 #include "CourtWalk.inl"
 #include "Understory.inl"
 #include "LanternRoad.inl"
@@ -362,15 +367,17 @@ void ATideState::BeginPlay()
             const bool Legacy=N==3 && Parts[0]==TEXT("Bellwater1");
             const bool Second=N==4 && Parts[0]==TEXT("Bellwater2");
             const bool Third=N==5 && Parts[0]==TEXT("Bellwater3");
+            const bool Fourth=N==6 && Parts[0]==TEXT("Bellwater4");
             auto Digit=[&](int I){
                 if(!Parts.IsValidIndex(I) || Parts[I].Len()!=1) return -1;
                 const TCHAR C=Parts[I][0];
                 return C>='0' && C<='9' ? int(C-'0') : -1;
             };
-            if((Legacy || Second || Third) &&
-               Tide::ValidHistory(Digit(1),Digit(2),Legacy?0:Digit(3),Third?Digit(4):0)){
+            if((Legacy || Second || Third || Fourth) &&
+               Tide::ValidHistory(Digit(1),Digit(2),Legacy?0:Digit(3),(Third || Fourth)?Digit(4):0,Fourth?Digit(5):0)){
                 Shards=Digit(1); Verdict=Digit(2); Names=Legacy?0:Digit(3);
-                Signals=Third?Digit(4):0;
+                Signals=(Third || Fourth)?Digit(4):0;
+                MendingStep=Fourth?Digit(5):0;
                 UE_LOG(LogTemp,Display,TEXT("Bellwater restored %d %d %d signals %d"),Shards,Verdict,Names,Signals);
             }
             else { bInvalidHistory=bSaveFailure=true; UE_LOG(LogTemp,Error,TEXT("Invalid Bellwater save. Preserving file.")); }
@@ -599,6 +606,11 @@ void ATideState::BeginPlay()
         }
     }
     if(GetNetMode()!=NM_DedicatedServer){
+        for(const auto* Name:{TEXT("FerryLine"),TEXT("StallLine"),TEXT("NessasCatch")})
+            MendingViews.Add(Group(Name));
+        Mending::Rig(Ruins,MendingViews[0],MendingViews[1],MendingViews[2]);
+    }else Mending::Rig(Ruins,nullptr,nullptr,nullptr);
+    if(GetNetMode()!=NM_DedicatedServer){
         StartWatch(Ruins);
         auto* Sapling=Shape(Memorial,TEXT("Sphere"),OrchardArt::Bulb(14),{32,32,40},Gold);
         Sapling->SetMaterial(0,Finish(TEXT("Lantern")));
@@ -653,14 +665,32 @@ FString ATideState::SavePath() const
     return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("SaveGames"),
         FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) ? TEXT("BellwaterTest.sav") : TEXT("Bellwater.sav"));
 }
+// The generic file manager deletes the previous file before moving its
+// replacement. Publish a complete sibling file in one filesystem operation.
+static bool PublishHistory(const FString& Path,const FString& Temp){
+#if !UE_BUILD_SHIPPING
+    if(FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+       IFileManager::Get().FileExists(*(Temp+TEXT(".hold")))) return false;
+#endif
+#if PLATFORM_WINDOWS
+    auto& Files=IFileManager::Get();
+    return ::MoveFileExW(*Files.ConvertToAbsolutePathForExternalAppForWrite(*Temp),
+                        *Files.ConvertToAbsolutePathForExternalAppForWrite(*Path),MOVEFILE_REPLACE_EXISTING)!=0;
+#else
+    return FPlatformFileManager::Get().GetPlatformFile().MoveFile(*Path,*Temp);
+#endif
+}
 bool ATideState::Persist()
 {
     if(!HasAuthority() || bInvalidHistory) return false;
     if(TransientReview(this)) return true;
     const FString Path=SavePath(), Temp=Path+TEXT(".next");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path),true);
-    if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("Bellwater3 %d %d %d %d"),Shards,Verdict,Names,Signals),*Temp)
-        || !IFileManager::Get().Move(*Path,*Temp,true))
+    const FString Record=MendingStep?
+        FString::Printf(TEXT("Bellwater4 %d %d %d %d %d"),Shards,Verdict,Names,Signals,MendingStep):
+        FString::Printf(TEXT("Bellwater3 %d %d %d %d"),Shards,Verdict,Names,Signals);
+    if (!FFileHelper::SaveStringToFile(Record,*Temp)
+        || !PublishHistory(Path,Temp))
     {
         bSaveFailure=true;
         UE_LOG(LogTemp,Error,TEXT("Could not save Bellwater."));
@@ -679,6 +709,8 @@ void ATideState::OnTide()
     Causeway->SetActorEnableCollision(Verdict != 1);
     Flood->SetActorHiddenInGame(Verdict != 2);
     if(Memorial) Memorial->SetActorHiddenInGame(Names!=2);
+    for(int I=0;I<MendingViews.Num();++I)
+        MendingViews[I]->SetActorHiddenInGame(Signals<1 || I!=MendingStep);
     for(int I=0;I<SignalFires.Num();++I)
         SignalFires[I]->SetActorHiddenInGame(I>=Signals);
 }
@@ -686,10 +718,12 @@ void ATideState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifeti
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ATideState, ClockOrigin);
+    DOREPLIFETIME(ATideState, NetOpenedAt);
     DOREPLIFETIME(ATideState, Verdict);
     DOREPLIFETIME(ATideState, Shards);
     DOREPLIFETIME(ATideState, Names);
     DOREPLIFETIME(ATideState, Signals);
+    DOREPLIFETIME(ATideState, MendingStep);
     DOREPLIFETIME(ATideState, bSaveFailure);
 }
 ATidekeeper::ATidekeeper()
@@ -729,6 +763,12 @@ void ATidekeeper::BeginPlay()
     if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
         FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk")))
         SetActorLocation(Thresholds::YardGround(10.,0.)+FVector(0,0,150),false,nullptr,ETeleportType::TeleportPhysics);
+    if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("BellMend"))){
+        const auto* State=GetWorld()->GetGameState<ATideState>();
+        const auto Foot=State->MendingStep==0?Ferry::Point(-2.,0.)*100.:Mending::Reel(1)+FVector(-156,-78,-115);
+        SetActorLocation(Foot+FVector(0,0,159),false,nullptr,ETeleportType::TeleportPhysics);
+    }
     int32 Index=-1;
     if(!bWisp && GetNetMode()==NM_DedicatedServer && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Value(FCommandLine::Get(),TEXT("BellStation="),Index) && Index>=0 && Index<3){
@@ -833,6 +873,26 @@ void ATidekeeper::Controls()
     if(GetNetMode()==NM_Client && FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld"))){
         if(FParse::Param(FCommandLine::Get(),TEXT("BellCourtWalk"))){
             CourtWalk(this,false);
+            return;
+        }
+        int32 Desired;
+        if(FParse::Value(FCommandLine::Get(),TEXT("BellMendTo="),Desired)){
+            auto* S=GetWorld()->GetGameState<ATideState>();
+            if(!S || S->Signals<1 || !Mending::Visible(S)) return;
+            if((SurveyStep>=0 && SurveyStep!=S->MendingStep+1) || (SurveyStep<0 && !S->bSaveFailure)){
+                SurveyStep=S->MendingStep+1;
+                UE_LOG(LogTemp,Display,TEXT("Observed mending %d with seven fish registered"),S->MendingStep);
+                if(S->MendingStep==1 && Desired==1) Invoke(8,nullptr); // too far from the stall
+            }
+            const auto Now=GetWorld()->GetTimeSeconds();
+            if(S->bSaveFailure && S->MendingStep<2 && Mending::Visible(S) && SurveyStep>0){
+                UE_LOG(LogTemp,Display,TEXT("Line preserved during save failure %d"),S->MendingStep);
+                SurveyStep=-1;
+            }
+            if(Desired==S->MendingStep+1 && Now>=NextTest && Mending::Reach(this,S,S->MendingStep)){
+                NextTest=Now+2.;
+                Invoke(7+S->MendingStep,nullptr);
+            }
             return;
         }
         int32 Expected;
@@ -972,7 +1032,8 @@ void ATidekeeper::Controls()
         const bool bYard=FParse::Param(FCommandLine::Get(),TEXT("BellYardSurvey"));
         const bool bDoors=FParse::Param(FCommandLine::Get(),TEXT("BellDoorSurvey"));
         const bool bFerry=FParse::Param(FCommandLine::Get(),TEXT("BellFerrySurvey"));
-        if(bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+        const bool bMend=FParse::Param(FCommandLine::Get(),TEXT("BellMendSurvey"));
+        if(bMend || bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
             struct FSlopeView {
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
@@ -1018,12 +1079,24 @@ void ATidekeeper::Controls()
                 {TEXT("Leaving town"),Village-5.,1168.,-3,129,14,1},
                 {TEXT("Watch lights"),Coast::Strand(1181),1181,3,180,19.5,1}
             };
-            const auto Views=bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
+            const auto Release=Ferry::Point(-2.,0.);
+            const FSlopeView Catch[]={
+                {TEXT("Bound"),Release.X,Release.Y,-8,-48,14,1},
+                {TEXT("Released"),Release.X,Release.Y,-8,-48,14,1},
+                {TEXT("Empty net"),Village+2.3,1166.5,0,0,14,1},
+                {TEXT("Crank"),Village+5.99,1168.97,-9,-13,14,1},
+                {TEXT("Seven fish"),Village+2.3,1166.5,0,0,14,1},
+                {TEXT("Winding gear"),Village+4.2,1168.3,-4,26,14.10,1},
+                {TEXT("Catch at dusk"),Village+4.,1163.1,1,34,19.5,1}
+            };
+            const auto Views=bMend?MakeConstArrayView(Catch):bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
             const int Scene=SurveyStep/2;
             if(Scene>=Views.Num()){ PC->ConsoleCommand(TEXT("quit")); return; }
             const auto& View=Views[Scene];
             if(SurveyStep%2==0){
                 S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=View.Signals; S->OnTide();
+                if(bMend && (Scene==1 || Scene==4))
+                    Invoke(Scene==1?7:8,nullptr);
                 const double Settle=Scene==0?18.:5.;
                 S->ClockOrigin=2880.+(View.Hour-8.)*120.-Now-Settle;
                 S->UpdateSky();
@@ -1033,10 +1106,22 @@ void ATidekeeper::Controls()
                 NextTest=Now+Settle;
             }else{
                 const auto Climate=Coast::Climate(S->ClockOrigin+Now);
+                if(bMend){
+                    const int ExpectedStep=Scene==0?0:Scene<4?1:2;
+                    if(Scene==5){
+                        const auto ExpectedFeet=Outposts[1]+FVector(7.4,8.5,0);
+                        if(!S->Residents.IsValidIndex(2) || !S->Residents[2]->IsVisible() ||
+                           FVector::Dist2D(S->Residents[2]->GetComponentLocation(),ExpectedFeet*100.)>8.)
+                            UE_LOG(LogTemp,Error,TEXT("Nessa did not reach the winding gear"));
+                    }
+                    if(S->MendingStep!=ExpectedStep || !Mending::Visible(S) ||
+                       ((Scene==0 || Scene==3) && !Mending::Reach(this,S,ExpectedStep)))
+                        UE_LOG(LogTemp,Error,TEXT("Mending failed at %d stage %d"),Scene,S->MendingStep);
+                }
                 if(bYard && !CheckVowLamps(S,View.Signals>0))
                     UE_LOG(LogTemp,Error,TEXT("Brinefold lamp state failed"));
                 UE_LOG(LogTemp,Display,TEXT("%s survey %d %s at %s hour %.2f storm %.2f grounded %d"),
-                    bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
+                    bMend?TEXT("Mending"):bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
                     Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
                     GetCharacterMovement()->IsMovingOnGround());
                 FScreenshotRequest::RequestScreenshot(true);
@@ -1343,7 +1428,11 @@ void ATidekeeper::Controls()
                           ? this
                           : FocusUnit.Get());
     if (Tap(EKeys::G)) Greet();
-    if (Tap(EKeys::E)) Invoke(6,nullptr);
+    if (Tap(EKeys::E)){
+        auto* State=GetWorld()->GetGameState<ATideState>();
+        if(State && Mending::Reach(this,State,State->MendingStep)) Invoke(7+State->MendingStep,nullptr);
+        else Invoke(6,nullptr);
+    }
     if (Tap(EKeys::R))
         Invoke(4, nullptr);
     if (Tap(EKeys::T))
@@ -1369,6 +1458,15 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
         }
         return;
     }
+    if(Slot==7 || Slot==8){
+        if(!Mending::Reach(this,GS,Slot-7)) return;
+        ++GS->MendingStep;
+        if(!GS->Persist()){--GS->MendingStep;return;}
+        GS->OnTide();
+        GS->ForceNetUpdate();
+        UE_LOG(LogTemp,Display,TEXT("Brinefold mended %d"),GS->MendingStep);
+        return;
+    }
     if(Slot==6){
         if(GS->bInvalidHistory) return;
         if(GS->Names==2){
@@ -1380,6 +1478,7 @@ void ATidekeeper::Invoke_Implementation(int32 Slot, ATidekeeper *Unit)
             if(GetWorld()->LineTraceTestByChannel(GetActorLocation(),GS->Stations[I],ECC_Visibility,Sight)) return;
             ++GS->Signals;
             if(!GS->Persist()){ --GS->Signals; return; }
+            if(I==0) GS->NetOpenedAt=GS->ClockOrigin+GS->GetServerWorldTimeSeconds();
             GS->SoundBell(I);
             GS->OnTide();
             GS->ForceNetUpdate();
@@ -1921,15 +2020,31 @@ void ABellHUD::DrawHUD()
         Center(TEXT("5   Blades     6   Grove     7   Mist     8   Void"),TextIvory,W/2,H-169);
     }
     const bool Available=P->Health && !P->FocusUnit && !P->Settings;
-    const bool Speaking=Available && GetWorld()->GetTimeSeconds()<P->SaidUntil;
+    const bool Speaking=Available && P->SpokenStep==GS->MendingStep &&
+        P->SpokenSignal==GS->Signals && GetWorld()->GetTimeSeconds()<P->SaidUntil;
     const int32 Speaker=Available && !Speaking?GS->FindResident(P):INDEX_NONE;
+    const bool AtNet=FVector::Dist2D(Here,Mending::Reel(1))<750;
+    if(Available && GS->Signals>0 && AtNet)
+        Clue=GS->MendingStep==0?TEXT("Nessa needs the blue line. Look under the painted boat north of here.") :
+             GS->MendingStep==1?TEXT("The line runs to the brass crank beside the striped stall.") :
+             TEXT("Seven pairs of rings. Seven fish for the children who came to the weddings.");
+    if(Available && GS->MendingStep==1 && Ferry::Inside(Here*.01))
+        Clue=TEXT("The line runs south to Nessa's stall. Wind it beside the fishing net.");
     if(Speaking) Clue=P->ResidentLine;
+
     else if(Speaker!=INDEX_NONE){
         const auto Prompt=FString::Printf(TEXT("G    Speak to %s"),Neighbours[Speaker].Name);
         if(OnRopewalk){
             Rect(Back,W/2-89,H-174,178,25);
             Center(Prompt,TextGold,W/2,H-170);
         }else Clue=Prompt;
+    }
+    if(!P->Settings && Mending::Reach(P,GS,GS->MendingStep)){
+        const FString Action=GS->MendingStep==0?TEXT("E    Release Nessa's blue line"):TEXT("E    Wind the line and raise the catch");
+        float Width,Height;
+        GetTextSize(Action,Width,Height,Face);
+        Rect(Back,(W-Width)/2-12,H-174,Width+24,Height+12);
+        Center(Action,TextGold,W/2,H-168);
     }
     if(OnRopewalk || Speaking || Speaker!=INDEX_NONE || !P->Health || P->FocusUnit || X>700 || Here.Size2D()>2200 || GS->Verdict){
         float TW,TH;

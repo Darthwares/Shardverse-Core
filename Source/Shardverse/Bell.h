@@ -45,6 +45,7 @@ class ATidekeeper : public ACharacter
     UPROPERTY() TObjectPtr<ATidekeeper> FocusUnit;
     void Greet();
     FString ResidentLine;
+    int32 SpokenStep=-1,SpokenSignal=-1;
     double SaidUntil=-1;
     UFUNCTION(Server, Reliable) void Invoke(int32 Slot, ATidekeeper *Unit);
     UFUNCTION(NetMulticast, Unreliable) void Flash(int32 Slot, ATidekeeper *Unit);
@@ -90,6 +91,8 @@ class ATideState : public AGameStateBase
     UPROPERTY(Replicated) int32 Shards = 0;
     UPROPERTY(ReplicatedUsing = OnTide) int32 Names = 0;
     UPROPERTY(ReplicatedUsing = OnTide) int32 Signals = 0;
+    UPROPERTY(ReplicatedUsing = OnTide) int32 MendingStep=0;
+    UPROPERTY() TArray<TObjectPtr<AActor>> MendingViews;
     UPROPERTY() TArray<TObjectPtr<AActor>> SignalFires;
     FVector Stations[3]{};
     UPROPERTY() TObjectPtr<AActor> Memorial;
@@ -99,6 +102,7 @@ class ATideState : public AGameStateBase
     bool bInvalidHistory=false;
     UPROPERTY(Replicated) bool bSaveFailure=false;
     UPROPERTY(Replicated) double ClockOrigin=0;
+    UPROPERTY(Replicated) double NetOpenedAt=-1.;
     UPROPERTY() TObjectPtr<class ADirectionalLight> Sun;
     UPROPERTY() TObjectPtr<class ASkyLight> Sky;
     UPROPERTY() TObjectPtr<class AExponentialHeightFog> Fog;

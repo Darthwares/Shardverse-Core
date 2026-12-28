@@ -12,6 +12,7 @@ struct FStones {
     TArray<FTransform> Joinery;
     TArray<FVector> Lamps;
     double PassageFloor=0.;
+    TOptional<FTransform> NetStall;
     TArray<FTransform> Instances;
     int Flights=0;
     explicit FStones(AActor* Land){
