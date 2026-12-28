@@ -1,6 +1,7 @@
 #include "SettlementArt.inl"
 #include "Outcrops.inl"
 #include "Orchard.inl"
+#include "Apiary.inl"
 #include "Brinefold.inl"
 #include "Ferry.inl"
 #include "Fold.inl"
@@ -14,6 +15,7 @@ void DressCoast(AActor* Land)
     WesternCollision(Land);
     BuildOutcrops(Land);
     OrchardArt::Trunks(Land);
+    Apiary::Build(Land);
     Brinefold::Posts(Land);
     Ferry::Build(Land);
     Fold::Build(Land);

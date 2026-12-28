@@ -122,10 +122,11 @@ if [[ ${1:-} == clearance ]]; then
  launch ground '/Engine/Maps/Entry?game=/Script/Shardverse.BellMode' -server -MULTIHOME=127.0.0.1 -port=$port -BellCheckRoad
  expectlog ground 'Road clearance faults'
  grep -E 'Road obstruction|Road clearance faults' "$logs/ground.log"
- if grep -Eq 'Understory pool|Bellwater rain upload|Outer sound and skerries' "$logs/ground.log"; then
+ if grep -Eq 'Understory pool|Bellwater rain upload|Outer sound and skerries|Reach heath|three hives' "$logs/ground.log"; then
    echo 'Dedicated server allocated client scenery'; exit 1
  fi
  grep -q "Ridge hull verification passed" "$logs/ground.log"
+ grep -q "Hive approach faults 0 of 219 and 3 solid hives" "$logs/ground.log"
  grep -q "Orchard clearance faults 0 of 240" "$logs/ground.log"
  grep -q "Ferry spring arm and shelter boundary 8 of 8" "$logs/ground.log"
  grep -q "Register approach and counter passed" "$logs/ground.log"
@@ -239,8 +240,8 @@ for branch in dry flood restart; do
  expectlog "$branch-host" "listening on port $port"
  if [[ $branch == restart ]]; then expectlog restart-host 'restored 3 2 2'; break; fi
  launch "$branch-player" 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellExercise -BellJourney "${args[@]}"
- expectlog "$branch-player" "observed verdict $verdict names 2"
+ expectlog "$branch-player" "observed verdict $verdict names 2 goldwings 1"
  launch "$branch-late" 127.0.0.1:$port -game '-ExecCmds=t.MaxFPS 60' -BellExercise
- expectlog "$branch-late" "observed verdict $verdict names 2"
+ expectlog "$branch-late" "observed verdict $verdict names 2 goldwings 1"
  stopgame
 done

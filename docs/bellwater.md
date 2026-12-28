@@ -113,3 +113,7 @@ Reading is optional and local. Friends can turn pages independently. The book ne
 ## The Needle
 
 From the marriage register at Widow’s Fold, head west toward the two cloth standards above the shore. Stand between them and look out to sea on a clear afternoon. The arch gives the net makers their name for this place. Come back at dusk after the third beacon. The two lights recall Vey and Lysa, and the inscription changes. The arch is a distant landmark. The path ends at the overlook, and there is no crossing to the islands.
+
+### The Hush
+
+At Kin Orchard, pass the first pair of lamps and turn toward Brinefold. Look for three small bells on the hillside among the low stone field boundaries. Each is woven from straw and stands on four legs. Walk close enough to read the beekeeper’s custom. Visit again after returning the missing name to the market bell. The hives share the orchard’s memory, so a friend joining later should see the same answer. There is no additional quest or item to collect.

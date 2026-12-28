@@ -22,14 +22,31 @@ func readFrame(_ path: String) -> [UInt8] {
     return rgba
 }
 
+let hives = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "hives"
 let checkWax = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "wax"
 let fish = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "fish"
 let book = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "register"
 let desk = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "desk"
 let needle = CommandLine.arguments.count == 6 && CommandLine.arguments[5] == "needle"
-guard CommandLine.arguments.count == 3 || needle || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
+guard CommandLine.arguments.count == 3 || needle || hives || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
 let before = readFrame(CommandLine.arguments[1])
 let after = readFrame(CommandLine.arguments[2])
+if hives {
+    // Each hive needs its own cluster of warm points, away from the HUD and nameplate.
+    for (cx, cy) in [(402,470), (720,382), (1038,305)] {
+        var count = 0
+        for y in cy-104..<cy+104 {
+            for x in cx-136..<cx+136 {
+                let i = 4*(1440*y+x)
+                if after[i] > 206 && after[i+1] > 158 && after[i+2] < 175 &&
+                   Int(after[i+1]) - Int(before[i+1]) > 64 { count += 1 }
+            }
+        }
+        print("Goldwing pixels", count)
+        guard count > 18 else { fatalError("A hive did not answer the bell") }
+    }
+    exit(0)
+}
 if needle {
     let north = readFrame(CommandLine.arguments[4])
     // The distant ridges and sea are blue-grey. A foreground flower can fill this view.

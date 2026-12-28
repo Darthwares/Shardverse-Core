@@ -21,7 +21,7 @@ data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
 if not re.search(r"Bellwater terrain " + material + r"\s", data):
     sys.exit("Missing expected material " + material)
-if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|M_(?:Vow|Linen|Keel|Folio|Skerries|Sound).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
+if re.search(r": Error:|Nanite .*buffer overflow detected|OutOfMemory|Failed to compile Material|Missing.*M_Reach|M_(?:Skep|Goldwing|Vow|Linen|Keel|Folio|Skerries|Sound).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
     sys.exit("Check renderer errors and soil traces in " + str(log))
 if profile in ("balanced", "economy"):
     startup = data.partition("Bellwater terrain ")[0]
@@ -32,9 +32,17 @@ if profile in ("balanced", "economy"):
             int(size or metadata) != textures for size, metadata in changes):
         sys.exit("Metal texture budget changed between startup and play")
     for setting in (f"r.Nanite.Streaming.StreamingPoolSize:{nanite}", f"r.Shadow.Virtual.MaxPhysicalPages:{pages}",
-                    "r.DynamicGlobalIlluminationMethod:0", "r.ReflectionMethod:2"):
+                    "r.Nanite.MaxNodes:524288", "r.Nanite.MaxCandidateClusters:4194304",
+                    "r.Nanite.MaxVisibleClusters:1048576", "r.DynamicGlobalIlluminationMethod:0", "r.ReflectionMethod:2"):
         if f"Set CVar [[{setting}]]" not in startup:
             sys.exit("Missing startup setting " + setting)
+heath = re.search(r"Reach heath (\d+) groves (\d+) shrubs (\d+) orchard bushes (\d+) stones (\S+)", data)
+if not heath or heath[5] not in ("SM_Fol_Bush_2", "Bush_Common_Flowers") or not (
+        0 < int(heath[1]) <= 3500 and 0 < int(heath[2]) <= 30000 and
+        0 < int(heath[3]) <= 188 and 0 < int(heath[4]) <= 188):
+    sys.exit("Missing or excessive hillside vegetation")
+if "Kin Orchard three hives and 36 goldwings" not in data:
+    sys.exit("Missing hive swarm")
 if not re.search(r"Ridge collision instances [1-9]\d*", data):
     sys.exit("No ridge collision")
 if not re.search(r"Bellwater windbreaks [1-9]\d* beds [1-9]\d* shrubs", data):
@@ -100,8 +108,8 @@ elif weather:
         sys.exit("Weather visibility check failed")
 else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
-              "Low hill angle", "Ridge squall"]
-    hours = [8.5, 14, 13.5, 9, 8, 11]
+              "Low hill angle", "Ridge squall", "Quiet hives", "Goldwings", "Down to the nets"]
+    hours = [8.5, 14, 13.5, 9, 8, 11, 8, 8, 14]
 kind = "Coast" if coast else "Register" if book else "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
@@ -169,6 +177,8 @@ for i, name in enumerate(places):
         sys.exit("Unexpected or incomplete screenshot " + str(image))
     captures.append(image)
     print(name, image)
+if kind == "Slope":
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), *captures[6:8], "hives"], check=True)
 if coast:
     subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), captures[9], captures[4], captures[0], captures[1], "needle"], check=True)
 if book:

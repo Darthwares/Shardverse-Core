@@ -441,6 +441,19 @@ void ATideState::BeginPlay()
         for(double Lane:{-.75,0.,.75})
             for(int X=-48;X>=-127;--X) Test(X,Coast::Orchard::Row+Lane);
         UE_LOG(LogTemp,Display,TEXT("Orchard clearance faults %d of %d"),Faults-MainFaults,Checks-MainChecks);
+        const int BeforeHives=Faults, CountBeforeHives=Checks;
+        for(double Lane:{-.35,0.,.35})
+            for(int J=0;J<=72;++J) Test(-75.9+Lane,1098.+J*.25);
+        int Hives=0;
+        for(int I=-1;I<=1;++I){
+            const auto P=Apiary::Base(I)+FVector(0,0,104);
+            FHitResult Wall;
+            if(GetWorld()->LineTraceSingleByChannel(Wall,P+FVector(130,0,0),P,ECC_Pawn) &&
+               Wall.GetComponent() && Wall.GetComponent()->GetFName()==FName(*FString::Printf(TEXT("Skep_%d"),I+1)) &&
+               FMath::Abs(Wall.ImpactPoint.X-P.X-49.)<4.) ++Hives;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Hive approach faults %d of %d and %d solid hives"),
+               Faults-BeforeHives,Checks-CountBeforeHives,Hives);
         const int BeforeFerry=Faults, CountBeforeFerry=Checks;
         for(double Lane:{-1.5,0.,1.5})
             for(int Y=1164;Y<=1206;++Y) Test(Coast::Strand(Y)+Lane,Y);
@@ -614,6 +627,7 @@ void ATideState::BeginPlay()
     auto* Header=Shape(Ruins,TEXT("Cube"),{9500,0,645},{125,780,100},Foam,true);
     if(GetNetMode()!=NM_DedicatedServer) Header->SetMaterial(0,Finish(TEXT("Timber")));
     Memorial=Group(TEXT("BellwaterMemorial"));
+    if(GetNetMode()!=NM_DedicatedServer) Apiary::Return(Memorial);
     for(int I=0;I<3;++I){
         Stations[I]=StationPoint(GetWorld(),I);
         if(GetNetMode()!=NM_DedicatedServer){
@@ -1057,6 +1071,7 @@ void ATidekeeper::Controls()
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
                 int Signals;
+                int Names=2;
             };
             // Metres on the actual trails. Keep the pawn, collision, spring arm and HUD active.
             static const FSlopeView Slopes[]={
@@ -1065,7 +1080,10 @@ void ATidekeeper::Controls()
                 {TEXT("Western ridge"),-735,Coast::Fork(-735),8,168,13.5,1},
                 {TEXT("High Watch approach"),-1160,304,-4,-92,9,2},
                 {TEXT("Low hill angle"),-695,Coast::Ridge(-695),7,171,8,3},
-                {TEXT("Ridge squall"),-1160,693,0,-74,11,2}
+                {TEXT("Ridge squall"),-1160,693,0,-74,11,2},
+                {TEXT("Quiet hives"),-74.5,1113,-2,180,8,0,1},
+                {TEXT("Goldwings"),-74.5,1113,-2,180,8,0},
+                {TEXT("Down to the nets"),-81.5,1113,-17,10,14,0}
             };
             static const FSlopeView Yard[]={
                 {TEXT("Bend"),Coast::Strand(1128),1128,0,128,8,0},
@@ -1140,7 +1158,7 @@ void ATidekeeper::Controls()
             const auto& View=Views[Scene];
             if(SurveyStep%2==0){
                 S->Shards=3; S->Verdict=bBook && Scene>=6?2:1;
-                S->Names=bBook && Scene==10?1:2; S->Signals=View.Signals; S->OnTide();
+                S->Names=bBook && Scene==10?1:View.Names; S->Signals=View.Signals; S->OnTide();
 
                 if(bMend && (Scene==1 || Scene==4))
                     Invoke(Scene==1?7:8,nullptr);
@@ -1163,6 +1181,11 @@ void ATidekeeper::Controls()
                 NextTest=Now+Settle;
             }else{
                 const auto Climate=Coast::Climate(S->ClockOrigin+Now);
+                if(Views.GetData()==Slopes && Scene>=6 &&
+                    (!Tide::ValidHistory(S->Shards,S->Verdict,S->Names,S->Signals) ||
+                    S->Memorial->IsHidden()!=(View.Names==1) ||
+                    (View.Names==2 && !Apiary::Answered(S->Memorial)) || FVector::Dist2D(GetActorLocation(),Apiary::Base(0))>390.))
+                    UE_LOG(LogTemp,Error,TEXT("Hive survey state or location mismatch"));
                 if(bCoast && (!Needle::Check(S,View.Signals==3) ||
                    FVector::Dist2D(GetActorLocation(),FVector(View.X*100,View.Y*100,0))>90.))
                     UE_LOG(LogTemp,Error,TEXT("Coast survey missed viewpoint %d"),Scene);
@@ -1379,7 +1402,9 @@ void ATidekeeper::Controls()
                 else AddMovementInput(FVector(Aim.X,FMath::Abs(Aim.X)>380?-GetActorLocation().Y:Aim.Y,0).GetSafeNormal(),1);
                 return;
             }
-            UE_LOG(LogTemp,Display,TEXT("Bellwater client observed verdict %d names %d"),Shared->Verdict,Shared->Names);
+            if(Shared->Names==2 && !Apiary::Answered(Shared->Memorial)) return;
+            UE_LOG(LogTemp,Display,TEXT("Bellwater client observed verdict %d names %d goldwings %d"),
+                Shared->Verdict,Shared->Names,int(Apiary::Answered(Shared->Memorial)));
             NextTest=T+60; return;
         }
         if(School!=Tide::Rift){ Invoke(13,nullptr); NextTest=T+.4f; return; }
@@ -2075,6 +2100,11 @@ void ABellHUD::DrawHUD()
         Clue=X>-11800?TEXT("Seven pairs of trees, one for each wedding. A smaller tree stands alone."):
             GS->Names==2?TEXT("The last lantern burns. A child's height is cut into the bark beside the name Nera."):
             TEXT("The last lantern is cold. Someone scraped a child's name from the bark.");
+    }
+    if(FVector::Dist2D(Here,Apiary::Base(0))<640){
+        Place=TEXT("The Hush");
+        Clue=GS->Names==2?TEXT("Nera. Say it softly. The bees have heard it once already."):
+            TEXT("Tell the bees who has died. Leave out a name and the hives fall silent.");
     }
     const bool OnRopewalk=Gate::Inside(X,Here.Y);
     if(OnRopewalk){
