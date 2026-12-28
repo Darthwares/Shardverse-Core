@@ -41,6 +41,7 @@ colour=edit.create_material_expression(mat,u.MaterialExpressionLinearInterpolate
 for src,pin in ((wood,'A'),(sample,'B'),(front,'Alpha')):
     assert edit.connect_material_expressions(src,'',colour,pin)
 assert edit.connect_material_property(colour,'',u.MaterialProperty.MP_BASE_COLOR)
+edit.set_material_usage(mat,u.MaterialUsage.MATUSAGE_NANITE)
 mesh.set_material(0,mat)
 # Preserve the hollow interior for the spring arm and visibility traces.
 body=mesh.get_editor_property("body_setup")

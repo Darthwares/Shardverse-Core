@@ -3,6 +3,7 @@
 #include "Orchard.inl"
 #include "Brinefold.inl"
 #include "Ferry.inl"
+#include "Fold.inl"
 
 // Deterministic scenery. Collision is built separately so the server skips all decorative instances.
 void DressCoast(AActor* Land)
@@ -14,6 +15,7 @@ void DressCoast(AActor* Land)
     OrchardArt::Trunks(Land);
     Brinefold::Posts(Land);
     Ferry::Build(Land);
+    Fold::Build(Land);
     Thresholds::YardCollision(Land);
     if(Land->GetNetMode()==NM_DedicatedServer) return;
     FRandomStream R(78402);
@@ -375,11 +377,12 @@ void DressCoast(AActor* Land)
             Plant(Poppy,Ground(2,X+.26,Y-.34,-.03),.38);
         }
     }
+    #include "WritingDesk.inl"
     Lantern(2,-11,5,198);
     Lantern(2,-8,10,213);
     Lantern(2,10,-7,215);
     for(double X:{-17.,-13.,-5.}){
-        Plant(Cypress?Cypress:Pine,Ground(2,X,13,-.35),1.16);
+        Plant(Bush,Ground(2,X,13,-.12),1.16);
         Garden(2,X,14,26);
     }
     for(double X:{12.,15.,18.}) Garden(2,X,-12,25);
@@ -391,6 +394,7 @@ void DressCoast(AActor* Land)
     #include "GateGarden.inl"
     #include "OrchardBeds.inl"
     #include "FerryBank.inl"
+    #include "FoldBank.inl"
     int32 Total=0, Clustered=0;
     for(auto& Batch:Batches){
         if(Batch.Value.IsEmpty()) continue;

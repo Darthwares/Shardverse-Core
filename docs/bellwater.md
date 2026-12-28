@@ -101,3 +101,11 @@ After lighting Brinefold’s beacon, find Nessa beside the net of wedding rings.
 Friends can split the work. The host saves the state of the line and the hanging fish for everyone. Nobody has to carry a quest item. The next beacon can be lit independently.
 
 Starting the repair upgrades that world's save to Bellwater4. Older builds cannot read this format. Keep a copy before using an older build. The new build still reads Bellwater1, Bellwater2 and Bellwater3.
+
+### The marriage register at Widow’s Fold
+
+Follow the salt road west from the fork to Tomas. Walk downhill to the roofed writing desk beside the two rows of graves. Stand on the uphill side and press **B**. Use **Right** to turn the leaf, **Left** to return and **B** or **Escape** to close. Moving away closes the book. An enemy target must be cleared first.
+
+Read the entry once before lighting the beacon with Tomas and once after. Watch the small lamp on the desk. On the reverse, Siv’s rubbing picks up a message about the way home. The route in that message depends on which shore you saved.
+
+Reading is optional and local. Friends can turn pages independently. The book never pauses a shared game. The clerk’s correction and the letter follow the host’s saved beacon and shore choices. The register adds no inventory item or save field.

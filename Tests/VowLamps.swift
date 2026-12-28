@@ -24,9 +24,60 @@ func readFrame(_ path: String) -> [UInt8] {
 
 let checkWax = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "wax"
 let fish = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "fish"
-guard CommandLine.arguments.count == 3 || fish || checkWax else { fatalError("Expected dark and lit yard captures") }
+let book = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "register"
+let desk = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "desk"
+guard CommandLine.arguments.count == 3 || desk || fish || checkWax || book else { fatalError("Expected dark and lit yard captures") }
 let before = readFrame(CommandLine.arguments[1])
 let after = readFrame(CommandLine.arguments[2])
+if desk {
+    // The model close-up uses the same framing before and after the beacon.
+    // Check for ink in the middle of the left page, away from its illuminated border.
+    for frame in [before, after] {
+        var strokes = 0
+        for y in 407..<529 {
+            for x in 434..<661 {
+                let i = (1440*y+x)*4
+                if frame[i+1] < 185 { strokes += 1 }
+            }
+        }
+        print("World ink pixels", strokes)
+        guard strokes > 300 else { fatalError("Blank physical register") }
+    }
+    var amber = 0
+    for y in 361..<427 {
+        for x in 1092..<1146 {
+            let i = (1440*y+x)*4
+            if Int(after[i])-Int(before[i]) > 90 && after[i+1] > 130 { amber += 1 }
+        }
+    }
+    print("New amber pixels", amber)
+    guard amber > 1500 else { fatalError("Register lamp stayed dark") }
+    exit(0)
+}
+if book {
+    // The red correction crosses the right leaf. Its left extension is clear of type.
+    for frame in [before, after] {
+        var edges = 0
+        for y in 600..<656 {
+            for x in 166..<610 {
+                let i = (1440*y+x)*4
+                if abs(Int(frame[i])-Int(frame[i+4])) > 65 { edges += 1 }
+            }
+        }
+        print("Engraving edges", edges)
+        guard edges > 150 else { fatalError("Unresolved engraved houses") }
+    }
+    var marks = 0
+    for y in 362..<388 {
+        for x in 900..<951 {
+            let i = (1440*y+x)*4
+            if Int(before[i+1])-Int(after[i+1]) > 60 { marks += 1 }
+        }
+    }
+    print("Clerk marks", marks)
+    guard marks > 32 else { fatalError("Missing ink correction") }
+    exit(0)
+}
 if fish {
     // The matching cameras place each hanging fish 85 pixels apart. Count
     // newly dyed silk near each eye, away from the swaying tips and the hero.

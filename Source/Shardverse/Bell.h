@@ -24,6 +24,7 @@ class ABellHUD : public AHUD
   public:
     UPROPERTY() TObjectPtr<class UFont> Face;
     UPROPERTY() TArray<TObjectPtr<class UTexture2D>> Runes;
+    UPROPERTY() TObjectPtr<class UTexture2D> RegisterArt;
     virtual void DrawHUD() override;
 };
 
@@ -70,6 +71,7 @@ class ATidekeeper : public ACharacter
     float NextSight = -1.f;
     void Simulate(float Delta);
     int UIStep=0,LookStep=5,Setting=0;
+    bool Reading=false,ReversePage=false;
     bool Settings=false,ClassicTurning=false,AutoRun=false,ShowTimings=false;
     bool bThrottled=false;
     float ForegroundCap=45.f;

@@ -396,6 +396,7 @@ void ATideState::BeginPlay()
 #if !UE_BUILD_SHIPPING
     if(FParse::Param(FCommandLine::Get(),TEXT("BellTestWorld")) &&
        FParse::Param(FCommandLine::Get(),TEXT("BellCheckRoad"))){
+        if(Fold::CheckAccess(GetWorld())) UE_LOG(LogTemp,Display,TEXT("Register approach and counter passed"));
         int Checks=0,Faults=0;
         auto Test=[&](double X,double Y){
             const FVector Floor(X*100,Y*100,SettlementGround(X,Y)*100);
@@ -909,7 +910,7 @@ void ATidekeeper::Controls()
             if(S->Signals==Expected && S->SignalFires.Num()==3){
                 for(int I=0;I<3;++I)
                     if(S->SignalFires[I]->IsHidden()!=(I>=Expected)) return;
-                if(!CheckVowLamps(S,Expected>0)) return;
+                if(!CheckVowLamps(S,Expected>0) || !Fold::CheckLamp(S,Expected>=2)) return;
                 UE_LOG(LogTemp,Display,TEXT("Observed %d signal lights with four Brinefold lamps"),Expected);
                 SurveyStep=-1;
             }
@@ -1033,7 +1034,8 @@ void ATidekeeper::Controls()
         const bool bDoors=FParse::Param(FCommandLine::Get(),TEXT("BellDoorSurvey"));
         const bool bFerry=FParse::Param(FCommandLine::Get(),TEXT("BellFerrySurvey"));
         const bool bMend=FParse::Param(FCommandLine::Get(),TEXT("BellMendSurvey"));
-        if(bMend || bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
+        const bool bBook=FParse::Param(FCommandLine::Get(),TEXT("BellRegisterSurvey"));
+        if(bBook || bMend || bFerry || bDoors || bYard || FParse::Param(FCommandLine::Get(),TEXT("BellSlopeSurvey"))){
             struct FSlopeView {
                 const TCHAR* Name;
                 double X,Y,Pitch,Yaw,Hour;
@@ -1089,12 +1091,28 @@ void ATidekeeper::Controls()
                 {TEXT("Winding gear"),Village+4.2,1168.3,-4,26,14.10,1},
                 {TEXT("Catch at dusk"),Village+4.,1163.1,1,34,19.5,1}
             };
-            const auto Views=bMend?MakeConstArrayView(Catch):bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
+            const double Row=Outposts[2].Y;
+            const FSlopeView Pages[]={
+                {TEXT("Salt graves"),-1166,Row-2,-10,145,14,1},
+                {TEXT("Clerk"),-1170.7,Row+.1,-12,90,14,1},
+                {TEXT("Lost"),-1170.7,Row+.1,-12,90,14,1},
+                {TEXT("Unlit"),-1170.7,Row+.1,-12,90,14,0},
+                {TEXT("Correction"),-1170.7,Row+.1,-12,90,14,2},
+                {TEXT("High road"),-1170.7,Row+.1,-12,90,14,2},
+                {TEXT("Loft"),-1170.7,Row+.1,-12,90,11,2},
+                {TEXT("Votive"),-1173,Row-.15,-6,50,19.5,2},
+                {TEXT("Binding"),-1173,Row-.15,-49,90,14,2},
+                {TEXT("Cold lens"),-1173,Row-.15,-49,90,14,0},
+                {TEXT("Before the bell"),-1170.7,Row+.1,-12,90,14,0}
+            };
+            const auto Views=bBook?MakeConstArrayView(Pages):bMend?MakeConstArrayView(Catch):bFerry?MakeConstArrayView(North):bDoors?MakeConstArrayView(Doors):bYard?MakeConstArrayView(Yard):MakeConstArrayView(Slopes);
             const int Scene=SurveyStep/2;
             if(Scene>=Views.Num()){ PC->ConsoleCommand(TEXT("quit")); return; }
             const auto& View=Views[Scene];
             if(SurveyStep%2==0){
-                S->Shards=3; S->Verdict=1; S->Names=2; S->Signals=View.Signals; S->OnTide();
+                S->Shards=3; S->Verdict=bBook && Scene>=6?2:1;
+                S->Names=bBook && Scene==10?1:2; S->Signals=View.Signals; S->OnTide();
+
                 if(bMend && (Scene==1 || Scene==4))
                     Invoke(Scene==1?7:8,nullptr);
                 const double Settle=Scene==0?18.:5.;
@@ -1103,9 +1121,30 @@ void ATidekeeper::Controls()
                 const FVector Feet(View.X,View.Y,SettlementGround(View.X,View.Y)+1.6);
                 SetActorLocation(Feet*100.,false,nullptr,ETeleportType::TeleportPhysics);
                 PC->SetControlRotation(FRotator(View.Pitch,View.Yaw,0));
+                if(bBook && (Scene==8 || Scene==9)){
+                    // Review the world mesh under the canopy, without the reader overlay.
+                    Boom->TargetOffset=Fold::Desk()+FVector(0,-5,10)-(Feet*100.-FVector(0,0,72));
+                    Boom->TargetArmLength=123;
+                    Boom->SocketOffset=FVector::ZeroVector;
+                }else if(bBook){
+                    Boom->TargetOffset=FVector::ZeroVector;
+                    Boom->TargetArmLength=490;
+                    Boom->SocketOffset=FVector(0,0,76);
+                }
                 NextTest=Now+Settle;
             }else{
                 const auto Climate=Coast::Climate(S->ClockOrigin+Now);
+                if(bBook){
+                    const auto* Hud=Cast<ABellHUD>(PC->GetHUD());
+                    if(Scene==2 || Scene==7 || Scene==10) Fold::Handle(this,true,false,false,false,false);
+                    if(Scene==3 || Scene==5) Fold::Handle(this,false,false,false,true,false);
+                    if(Scene==4) Fold::Handle(this,false,false,false,false,true);
+                    const bool ShouldRead=(Scene>=2 && Scene<=6) || Scene==10;
+                    if(Reading!=ShouldRead || (Reading && ReversePage!=(Scene==3 || Scene==5 || Scene==6)) ||
+                       (Scene>0 && Scene<7 && !Fold::Near(this)) || !Hud || !Hud->RegisterArt ||
+                       !Fold::CheckLamp(S,View.Signals>=2) || S->Verdict!=(Scene>=6?2:1))
+                        UE_LOG(LogTemp,Error,TEXT("Register review failed at scene %d"),Scene);
+                }
                 if(bMend){
                     const int ExpectedStep=Scene==0?0:Scene<4?1:2;
                     if(Scene==5){
@@ -1121,7 +1160,7 @@ void ATidekeeper::Controls()
                 if(bYard && !CheckVowLamps(S,View.Signals>0))
                     UE_LOG(LogTemp,Error,TEXT("Brinefold lamp state failed"));
                 UE_LOG(LogTemp,Display,TEXT("%s survey %d %s at %s hour %.2f storm %.2f grounded %d"),
-                    bMend?TEXT("Mending"):bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
+                    bBook?TEXT("Register"):bMend?TEXT("Mending"):bFerry?TEXT("Ferry"):bDoors?TEXT("Door"):bYard?TEXT("Yard"):TEXT("Slope"),
                     Scene,View.Name,*GetActorLocation().ToString(),Climate.Hour,Climate.Storm,
                     GetCharacterMovement()->IsMovingOnGround());
                 FScreenshotRequest::RequestScreenshot(true);
@@ -1342,6 +1381,13 @@ void ATidekeeper::Controls()
     }
     auto Down = [PC](FKey K) { return int(PC->IsInputKeyDown(K)); };
     auto Tap = [PC](FKey K) { return PC->WasInputKeyJustPressed(K); };
+    if(Reading || Tap(EKeys::B)){
+        const bool Moving=Down(EKeys::W) || Down(EKeys::S) || Down(EKeys::A) || Down(EKeys::D) ||
+            Tap(EKeys::MiddleMouseButton) || (Down(EKeys::LeftMouseButton) && Down(EKeys::RightMouseButton)) ||
+            Tap(EKeys::SpaceBar);
+        if(Fold::Handle(this,Tap(EKeys::B),Tap(EKeys::Escape) || Tap(EKeys::F10),Moving,
+                        Tap(EKeys::Right),Tap(EKeys::Left))) return;
+    }
     if(Tap(EKeys::F10) || Tap(EKeys::Escape)){
         if(!Settings && FocusUnit && Tap(EKeys::Escape)) FocusUnit=nullptr;
         else Settings=!Settings;
@@ -1763,6 +1809,7 @@ void ABellHUD::DrawHUD()
         TEXT("crossed_swords"),TEXT("lightning_tree"),TEXT("lotus_flower"),TEXT("vortex"),TEXT("crystal_growth"),TEXT("compass")
     };
     if(Runes.IsEmpty()){
+        RegisterArt=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Bellwater/Register/T_Register"));
         for(auto* Id:Symbols)
             Runes.Add(LoadObject<UTexture2D>(nullptr,*(FString(TEXT("/Game/Bellwater/Runes/"))+Id)));
     }
@@ -1782,6 +1829,9 @@ void ABellHUD::DrawHUD()
         GetTextSize(Text,Width,Height,Face);
         LabelText(Text,Color,X-Width*.5f,Y);
     };
+    if(RegisterArt && FVector::DistSquared(P->GetActorLocation(),Fold::Desk())<1500.*1500.)
+        RegisterArt->SetForceMipLevelsToBeResident(3.f);
+    #include "ReadRegister.inl"
     auto Glyph=[&](int I,float X,float Y,float Size,FLinearColor Tint){
         if(Runes.IsValidIndex(I) && Runes[I])
             DrawTexture(Runes[I],X*Scale,Y*Scale,Size*Scale,Size*Scale,0,0,1,1,Tint);
@@ -2001,6 +2051,8 @@ void ABellHUD::DrawHUD()
             GS->Names==1?TEXT("Nera's knot is still here. Take her name back to the bell."):
             TEXT("Fifteen knots, fourteen lights. Someone cut the glass from the last cord.");
     }
+    if(FVector::Dist2D(Here,Fold::Desk())<680 && GS->Signals==1)
+        Clue=TEXT("The fifteenth entry bears Tomas's seal. He keeps the beacon east of the graves.");
     if(P->FocusUnit && P->FocusUnit->bWisp){
         const float Range=P->GetDistanceTo(P->FocusUnit.Get());
         Clue=FString::Printf(TEXT("Salt echo    %.1f m    /    Primary range    %d m"),Range/100.f,Tide::Book[P->School][0].Range/100);
@@ -2038,6 +2090,10 @@ void ABellHUD::DrawHUD()
             Rect(Back,W/2-89,H-174,178,25);
             Center(Prompt,TextGold,W/2,H-170);
         }else Clue=Prompt;
+    }
+    if(Fold::Near(P)){
+        Rect(Back,W/2-118,H-174,236,27);
+        Center(TEXT("B    Read the marriage register"),TextGold,W/2,H-169);
     }
     if(!P->Settings && Mending::Reach(P,GS,GS->MendingStep)){
         const FString Action=GS->MendingStep==0?TEXT("E    Release Nessa's blue line"):TEXT("E    Wind the line and raise the catch");

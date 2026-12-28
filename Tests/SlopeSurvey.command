@@ -7,12 +7,13 @@ case "${1:-slopes}" in
  slopes) survey=-BellSlopeSurvey ;;
  weather) survey=-BellWeatherSurvey ;;
  orchard) survey=-BellOrchardSurvey ;;
+ register) survey=-BellRegisterSurvey ;;
  mend) survey=-BellMendSurvey ;;
  ferry) survey=-BellFerrySurvey ;;
  doors) survey=-BellDoorSurvey ;;
  walk) survey=-BellStairWalk ;;
  yard) survey=-BellYardSurvey ;;
- *) echo 'Use slopes, orchard, yard, doors, mend, ferry, walk or weather.'; exit 2 ;;
+ *) echo 'Use slopes, orchard, yard, doors, register, mend, ferry, walk or weather.'; exit 2 ;;
 esac
 root="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
 editor="$root/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"

@@ -9,6 +9,7 @@ import sys
 log, frames = map(Path, sys.argv[1:3])
 profile = sys.argv[3]
 walk = len(sys.argv)>4 and sys.argv[4]=="walk"
+book = len(sys.argv)>4 and sys.argv[4]=="register"
 mend = len(sys.argv)>4 and sys.argv[4]=="mend"
 ferry = len(sys.argv)>4 and sys.argv[4]=="ferry"
 doors = len(sys.argv)>4 and sys.argv[4]=="doors"
@@ -19,7 +20,7 @@ data = log.read_text(errors="replace")
 material = "ReachEconomy" if profile == "economy" else "Reach"
 if not re.search(r"Bellwater terrain " + material + r"\s", data):
     sys.exit("Missing expected material " + material)
-if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|M_(?:Vow|Linen).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
+if re.search(r": Error:|Failed to compile Material|Missing.*M_Reach|M_(?:Vow|Linen|Keel|Folio).*missing usage flag|Missing.*M_Vow|Ropewalk soil misses [1-9]", data, re.I):
     sys.exit("Check renderer errors and soil traces in " + str(log))
 if profile in ("balanced", "economy"):
     startup = data.partition("Bellwater terrain ")[0]
@@ -60,6 +61,11 @@ if orchard:
             sys.exit("Orchard route drift")
     if float(stops[-1][3])-float(stops[0][3])<1800 or stops[-1][1:3]!=stops[-2][1:3]:
         sys.exit("Orchard ascent or paired camera failure")
+elif book:
+    if "Fold folio ready" not in data or "Fold windbreak trees 15" not in data:
+        sys.exit("Register asset or input check failed")
+    places = ["Salt graves","Clerk","Lost","Unlit","Correction","High road","Loft","Votive","Binding","Cold lens","Before the bell"]
+    hours = [14,14,14,14,14,14,11,19.5,14,14,14]
 elif mend:
     places = ["Bound","Released","Empty net","Crank","Seven fish","Winding gear","Catch at dusk"]
     hours = [14,14,14,14,14,14.1,19.5]
@@ -90,7 +96,7 @@ else:
     places = ["North fork", "Brinefold approach", "Western ridge", "High Watch approach",
               "Low hill angle", "Ridge squall"]
     hours = [8.5, 14, 13.5, 9, 8, 11]
-kind = "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
+kind = "Register" if book else "Mending" if mend else "Ferry" if ferry else "Door" if doors else "Yard" if yard else "Orchard" if orchard else "Weather" if weather else "Slope"
 # Each capture must follow a completed refill at the pawn's current cell.
 # Returning to a previous cell after a long teleport must restore its count.
 if len(re.findall(r"Understory pool 25 tiles mesh \S+", data)) != 1:
@@ -157,6 +163,9 @@ for i, name in enumerate(places):
         sys.exit("Unexpected or incomplete screenshot " + str(image))
     captures.append(image)
     print(name, image)
+if book:
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), captures[2], captures[4], "register"], check=True)
+    subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), captures[9], captures[8], "desk"], check=True)
 if mend:
     subprocess.run(["swift", Path(__file__).with_name("VowLamps.swift"), captures[2], captures[4], "fish"], check=True)
 if doors:
