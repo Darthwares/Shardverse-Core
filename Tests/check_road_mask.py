@@ -28,4 +28,14 @@ for x in range(-1100, -500, 5):
     ridge = 270*math.sin(x*.004)
     if not stone(x, ridge) or stone(x, ridge+7):
         sys.exit(f"Broken or over-wide western road at {x}")
+crest = 270*math.sin(-1160*.004)
+for x in range(-8, 8):
+    if stone(-1160+x, crest-7) < 235:
+        sys.exit("Gap in the watch patrol")
+for offset in range(11):
+    x = -1160 - (.86*math.sin(math.pi*offset/7) if offset<=7 else 8)
+    if stone(x, crest-offset) < 210:
+        sys.exit("Missing approach or memorial paving")
+if any(stone(-1160+x, crest-11.5) for x in (-10, -4, 1)):
+    sys.exit("Watch paving covers a flower bed")
 print("Wagon tracks, road shoulders and keeper yards passed")

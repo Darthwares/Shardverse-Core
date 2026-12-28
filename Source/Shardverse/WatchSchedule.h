@@ -13,7 +13,7 @@ inline constexpr Round Rounds[]={
     {-1,2,2.5,-1.45,11,-1.45, 20,1.26},
     {1,1,6,2,6,8.5, 8,1.10},
     {2,2,-13,-5,-5,1.4, 13,1.17},
-    {0,3,-8,-7,7,-7, 2,1.45}
+    {0,3,WatchCourt::West,WatchCourt::Walk,WatchCourt::East,WatchCourt::Walk, 2,1.45}
 };
 struct Visit {
     double x,y,turn,metres,speed;
@@ -47,6 +47,19 @@ inline Visit Watch(const Round& r,double seconds,int signals,double opened=-1.){
             +90.*Ease(5.8,6.7,job)-90.*Ease(8.1,9.,job);
         const bool moving=(job>=.9 && job<2.3) || (job>=6.7 && job<8.1);
         return {r.bx+out-home,r.by,angle,job<6.7?out:home,1.,moving,true};
+    }
+    // Ansel counts the west panes between rounds. The walk takes the
+    // same time with the fire out, even if someone lights it mid-stride.
+    if(r.site==0 && back && job>=0.){
+        constexpr double stride=1.25;
+        constexpr double trip=(WatchCourt::Walk-WatchCourt::Vigil)/stride;
+        const double out=std::clamp(job-.75,0.,trip);
+        const double home=std::clamp(job-5.75,0.,trip);
+        const double turn=180.+90.*Ease(0.,.75,job)+180.*Ease(4.35,5.75,job)
+            -90.*Ease(5.75+trip,6.5+trip,job);
+        const bool moving=(job>=.75 && job<.75+trip) || (job>=5.75 && job<5.75+trip);
+        return {r.ax,r.ay-stride*(out-home),turn,stride*(job<5.75?out:home),stride,
+                moving,night||sky.Storm>.55||signals>=r.signal};
     }
     const double facing=(back?1.:0.)+Ease(period*.5-wait-1.1,period*.5-wait,part);
     return {r.ax+(r.bx-r.ax)*along,r.ay+(r.by-r.ay)*along,facing*180.,travelled,

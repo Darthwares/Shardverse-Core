@@ -493,6 +493,15 @@ void ATideState::BeginPlay()
             }
         }
         UE_LOG(LogTemp,Display,TEXT("Ferry spring arm and shelter boundary %d of 8"),Edges);
+        const int BeforeCourt=Faults,CountBeforeCourt=Checks;
+        for(double Lane:{-.4,0.,.4}){
+            namespace Court=Coast::WatchCourt;
+            const FVector& Gate=Outposts[0];
+            for(double X=Court::West;X<=Court::East;X+=.25) Test(Gate.X+X,Gate.Y+Court::Walk+Lane);
+            for(double Y=Court::Vigil;Y<=Court::Walk;Y+=.25) Test(Gate.X+Court::West+Lane,Gate.Y+Y);
+            for(double Y=Court::Walk;Y<=0.;Y+=.25) Test(Gate.X+Court::Approach(Y/Court::Walk)+Lane,Gate.Y+Y);
+        }
+        UE_LOG(LogTemp,Display,TEXT("Watch court faults %d of %d"),Faults-BeforeCourt,Checks-CountBeforeCourt);
         const int BeforeYard=Faults;
         const int CountBeforeYard=Checks;
         for(double Lane:{-1.5,0.,1.5})

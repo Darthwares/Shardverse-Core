@@ -227,3 +227,9 @@ The high pass and the road from Widow’s Fold carry wagon tracks about 1.72 m a
 [WatchLights.mjs](../Tools/WatchLights.mjs) makes one bay of five lanterns, with cedar brackets, a pitched cap, enamel panels, brass hoods and dark glass. Run it in `/tmp/BellwaterLights` with `@gltf-transform/core` available to Node. [WatchLights.py](../Tools/WatchLights.py) imports the GLB after SkepImport.py. The 2,540-triangle Nanite mesh uses the existing woven skep atlas. Keep the front facing +X, with centres 68 cm apart and the outer surface of the cold lens 49.5 cm from the origin. The case and the hot glass use the same three anchors in Coast.inl.
 
 The static wall carries three cases. The local presentation of the last signal carries all fifteen emissive inserts in one instanced mesh with no shadow, collision or new point lights. Both batches cull at 160 metres. The dedicated server owns the existing signal state and skips both batches. Preserve the centred sightline between the rails and keep each roof clear of the parapet.
+
+### The keeper’s walk
+
+The path under the fifteen lamps follows Ansel’s shift. The approach bends west of the keeper, meets the fifteen-metre patrol and ends in a narrow spur between flower beds. WatchCourt in Region.h supplies the centre lines to the terrain mask, patrol and clearance probes. Rebuild T_LanternRoad after moving them. Keep the west planting low and dark behind Ansel’s gold coat. The centre bed carries pink flowers and the eastern bed keeps its yellow irises.
+
+Ansel takes the spur during his existing pause. He goes even when the panes are dark. Lighting the signal changes his reply and hand light without changing his position. The route runs from shared world time and adds no replicated actor or server-side movement tick.

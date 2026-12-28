@@ -263,8 +263,25 @@ The 24 GB M4 Pro on UE 5.9 reported 36 ledges, 49 pines and 84 shrubs in both th
 
 ### Sen’s fifteen panes
 
-Run `Tests/SlopeSurvey.command watch` on the built game. The disposable standalone world starts 65 metres from Sen with the register corrected. It walks down the wheel tracks, invokes the regular interaction, inspects the wall, turns in place and returns uphill through a squall. It moves the clock between scenes to give repeatable lighting. Only the initial placement is a teleport. Require seven grounded views with a completed foliage refill at every stop. Compare the matched dusk pair and look for three groups of five distinct new lights. A temporary upward review angle let the player obscure one pane, which the pixel check rejected. Keep the face of the tower and all fifteen lights in the player’s sightline for this comparison. Normal players have free camera control.
+Run `Tests/SlopeSurvey.command watch` on the built game. The disposable standalone world starts 65 metres from Sen with the register corrected. It walks down the wheel tracks, invokes the regular interaction, inspects the wall, turns in place and returns uphill through a squall. It moves the clock between scenes to give repeatable lighting. Only the initial placement is a teleport. Require ten grounded views with a completed foliage refill at every stop, including Ansel, the return along the wall and the corner back to the high road. Compare the matched dusk pair and look for three groups of five distinct new lights. A temporary upward review angle let the player obscure one pane, which the pixel check rejected. Keep the face of the tower and all fifteen lights in the player’s sightline for this comparison. Normal players have free camera control.
 
 Run `Tests/Journey.command lights` to verify the same presentation actor on an interacting client and a late arrival after each stage. The headless observer checks that all fifteen glass instances are registered, share the lantern material and follow the last signal actor’s visibility. It cannot check what the glass looks like. Run the visual check separately in Balanced and a clean Economy export. For the server run `Tests/Journey.command clearance` after changing the foot of the wall.
 
 **Result on the 24 GB M4 Pro, UE 5.9.** The installed Balanced and clean Economy runs passed seven views each and counted five distinct newly lit cores per span. The environment reviewer verified the brackets, shadows and transitions on the first capture. The final comparison moved the camera sideways to clear the player. Economy passed 9,374 dedicated road samples. The loopback keeper and guest observed stages one through three and the fourth host restored three signals. Remote machines, live player input and foreground frame timing remain untested for this change.
+
+### Ansel’s round
+
+* Run the C++ Duel test for a full in-game day at 20 samples per second. Require continuous speed and turning across shifts, a return to the west panes on every round and paving under his feet. Test both lit and unlit position tracks.
+* In the watch walk, verify the player reaches Ansel by walking from Sen. The test calls the ordinary greeting at the same position with three temporary histories. Check the cold glass, the flooded crossing and the other shore. The dry branch is the one photographed. The branch comparison does not write any save or replay the earlier quests.
+* Run the dedicated clearance check. It samples the approach, walk and spur at quarter-metre increments on the centre and both sides, for 309 capsule and floor checks. Check for a clear turn in the rendered courtyard as well. A capsule trace cannot see decorative vegetation.
+
+**Results on the 24 GB M4 Pro, UE 5.9.** The installed Balanced and clean Economy builds each passed ten grounded captures, all three greeting checks, the fifteen-pane comparison and 309 courtyard probes. The reviewer flagged a hand-contact claim and weak contrast between the gold coat and yellow flowers. The revision puts the speaker on the path beside ferns and purple flowers. The clean loopback journey also passed dry, flood, both late arrivals and restart. This journey checks the earlier shared history separately from the staged greeting.
+
+For each branch, sample the headless UnrealEditor server PID using macOS ps once per second after the test reports the listening socket. Take the first 39 readings of RSS in KiB and cumulative CPU time. Divide the change in CPU seconds by the elapsed monotonic time. Clients ran locally. These windows include initialisation and waiting for a client. They do not measure steady concurrent load.
+
+| Branch | Elapsed | Mean CPU as share of one core | Median RSS | Maximum sampled RSS |
+|---|---:|---:|---:|---:|
+| Dry | 40.7 s | 8.5% | 945 MiB | 2,218 MiB |
+| Flood | 39.6 s | 3.0% | 2,213 MiB | 2,213 MiB |
+
+The runs differ in memory residency and client timing. Do not infer a branch cost or size a guild host from this comparison. Repeat with a cooked standalone server and remote players over a sustained session.

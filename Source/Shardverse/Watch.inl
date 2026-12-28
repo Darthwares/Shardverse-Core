@@ -187,6 +187,12 @@ void ATidekeeper::Greet()
               S->MendingStep==1?TEXT("Feel it pull? Turn the crank by my stall. Both hands, now.") :
               TEXT("Lysa cut those fish from scraps. Now I can hear the children again.");
     }
+    if(Coast::Rounds[I].site==0 &&
+       S->Residents[I]->GetComponentLocation().Y<100.*(Outposts[0].Y+Coast::WatchCourt::Vigil+.4)){
+        Words=S->Signals<3?TEXT("Five, five, four. I count fifteen panes, but only fourteen catch the morning sun.") :
+              S->Verdict==1?TEXT("All fifteen warm. I can feel it from the path. The crossing can stay under.") :
+              TEXT("Look at the last pane. Someone on the other side just breathed on the glass.");
+    }
     SpokenStep=S->MendingStep;
     SpokenSignal=S->Signals;
     ResidentLine=FString::Printf(TEXT("%s   /   %s"),N.Name,Words);

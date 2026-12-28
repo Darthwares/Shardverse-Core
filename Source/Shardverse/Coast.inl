@@ -342,9 +342,9 @@ void DressCoast(AActor* Land)
         constexpr double Banks[]={-10.7,-9.4,-4.7,-3.6,1.2};
         const double X=Banks[K];
         Plant(Moss?Moss:Stone,Ground(0,X,-12.6,-.25),Moss?1.2:8.);
-        Plant(K%2?Fern:Bush,Ground(0,X,-11.95,-.09),.43+.08*K);
+        Plant(K%2?Fern:Bush,Ground(0,X,-11.95,-.09),K==0?.84:.43+.08*K);
         for(int J=0;J<13;++J){
-            auto* Flowers=J%5==0?Fern:K==2 || K==3?Poppy:Iris;
+            auto* Flowers=K<2?(J%5==0?Bush:Fern):(J%5==0?Fern:K==4?Iris:Poppy);
             if(!Flowers) continue;
             const double U=X+Offerings.FRandRange(-.89,.89);
             const double V=-11.5+Offerings.FRandRange(-.44,1.06);

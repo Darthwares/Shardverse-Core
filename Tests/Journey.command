@@ -125,6 +125,7 @@ if [[ ${1:-} == clearance ]]; then
  if grep -Eq 'Understory pool|Bellwater rain upload|Outer sound and skerries|Reach heath|Watch slope|three hives' "$logs/ground.log"; then
    echo 'Dedicated server allocated client scenery'; exit 1
  fi
+ grep -q "Watch court faults 0 of 309" "$logs/ground.log"
  grep -q "Watch ledges 36" "$logs/ground.log"
  grep -q "Ridge hull verification passed 192" "$logs/ground.log"
  grep -q "Hive approach faults 0 of 219 and 3 solid hives" "$logs/ground.log"

@@ -32,6 +32,19 @@ namespace Orchard {
         return x>=End-5 && x<=-68 && std::abs(y-Row)<8.;
     }
 }
+namespace WatchCourt {
+    constexpr double West=-8.,East=7.,Walk=-7.,Vigil=-10.;
+    // Metres from the centre of the yard. The narrow western spur stops
+    // between the offerings. The wider approach curves round Sen's post.
+    inline double Approach(double t){return -.86*std::sin(t*3.141592653589793);}
+    inline double Tread(double x,double y){
+        const double cross=std::hypot(x-std::clamp(x,West,East),y-Walk);
+        const double spur=std::hypot(x-West,y-std::clamp(y,Vigil,Walk));
+        const double t=std::clamp(y/Walk,0.,1.);
+        const double entry=std::hypot(x-Approach(t),y-t*Walk);
+        return std::min({cross*1.52,spur*2.34,entry*1.19});
+    }
+}
 inline double RoadCoverage(double x,double y){
     const double spine=std::clamp(y,56.,1514.);
     const double tangent=(Strand(spine+.1)-Strand(spine-.1))*5;
@@ -50,6 +63,8 @@ inline double RoadCoverage(double x,double y){
         const double aisle=std::hypot(x-std::clamp(x,Orchard::End+1.,Strand(Orchard::Row)),y-Orchard::Row);
         d=std::min(d,aisle*1.93);
     }
+    if(std::abs(x+1160.)<14. && std::abs(y-Ridge(-1160.))<15.)
+        d=std::min(d,WatchCourt::Tread(x+1160.,y-Ridge(-1160.)));
     if(d>5.) return 0.;
     // Worn shoulders, widened at the two keeper yards.
     const double yard=1.-Ease(1.,6.,std::hypot(x+1160.,std::min(std::abs(y-Ridge(-1160.)),std::abs(y-Fork(-1160.)))));

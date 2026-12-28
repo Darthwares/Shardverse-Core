@@ -66,13 +66,15 @@ if walk:
         print("Passage", image)
     sys.exit(0)
 if watch_walk:
-    places = ["Pass", "Houses", "Sen", "Answer", "Curtain", "Return", "North"]
-    hours = [9, 9, 19.5, 19.5, 9, 9, 11]
+    places = ["Pass", "Houses", "Sen", "Answer", "Curtain", "Return", "Ansel", "Walkway", "Corner", "North"]
+    hours = [9, 9, 19.5, 19.5, 9, 9, 8.29, 9, 9, 11]
     route = re.findall(r"Watch survey .*? at X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+)", data)
     if len(route) != len(places) or route[2]!=route[3] or route[4]!=route[5]:
         sys.exit("Watch route incomplete or paired views drifted")
-    for (x, y, z), target in zip(route, [334,291,271,271,264,264,298]):
-        if abs(float(y)-100*target)>115 or abs(float(x)+116000)>120:
+    if re.findall(r"Watch greeting (\d \d) Ansel", data) != ["1 2", "2 3", "1 3"]:
+        sys.exit("Watch encounter missing")
+    for i, ((x,y,z),target) in enumerate(zip(route, [334,291,270.3,270.3,264,264,261.3,262,262,298])):
+        if abs(float(y)-100*target)>115 or abs(float(x)+(116645 if i in (6,7) else 116000))>120:
             sys.exit("Watch route missed " + str(target))
 elif orchard:
     places = ["Fork", "First pair", "Mid-climb", "Dark glass", "Memorial"]

@@ -97,8 +97,22 @@ int main()
             }
             previous=v;
         }
-        assert(dayOff && nightLit && departures>=72 && departures<=144);
+        const int legs=route.site==0?4:2;
+        assert(dayOff && nightLit && departures>=36*legs && departures<=72*legs);
     }
+    const auto& ansel=Coast::Rounds[4];
+    assert(ansel.site==0);
+    int visits=0;
+    bool atGlass=false;
+    for(int n=0;n<2880*20;++n){
+        auto v=Coast::Watch(ansel,n*.05,3);
+        const bool here=v.y<Coast::WatchCourt::Vigil+.01 && !v.walking;
+        if(here && !atGlass) ++visits;
+        atGlass=here;
+        assert(v.y>=Coast::WatchCourt::Vigil && v.y<=Coast::WatchCourt::Walk);
+        assert(Coast::RoadCoverage(-1160+v.x,Coast::Ridge(-1160.)+v.y)>.99);
+    }
+    assert(visits>=36 && visits<=72);
     const auto& nessa=Coast::Rounds[2];
     assert(Coast::Watch(nessa,12,0).x==6.);
     assert(Coast::Watch(nessa,12,1,11).x==6.);

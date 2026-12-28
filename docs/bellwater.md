@@ -76,6 +76,8 @@ The public checkout contains the converted assets. Raw source files for reimport
 
 Walk west from the market to meet Pell, the rope maker. Dara walks the other end of the street. Look for Nessa at the nets, Siv near the register and Ansel on high ground. Approach within 3.2 metres with a clear view, clear your target with Escape and press G to speak. Their replies change after the choice at the bell and as the beacon fires spread. These conversations are local to the listener. E still advances the shared story.
 
+At High Watch, take the curved paving past Sen and turn west. Follow Ansel until he leaves the main walk by the ferns. Stand a step behind him and press **G** when he stops beneath the west lamps. Try it before you light the beacon and again on the next round. What he notices in that last pane depends on the shore you saved.
+
 Residents make fewer trips in bad weather and rest longer at night. Watch for the hand lamps as the beacons answer. Listen for the shore at the eastern end of the street. Flooding carries that sound into the market. A successful ring and the three signal fires have distinct bell pitches. The sound occurs when the event happens and does not replay on joining.
 
 ### The wedding road
