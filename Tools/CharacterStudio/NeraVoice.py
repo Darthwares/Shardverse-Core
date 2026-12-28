@@ -92,6 +92,9 @@ def verify_rehearsal(sequence, wave, clip):
         raise RuntimeError('Dialogue binding missing or changed')
     if len(poses) != 1 or poses[0].params.animation != clip:
         raise RuntimeError('Face binding missing or changed')
+    bindings = sequence.get_bindings()
+    if len(bindings) != 1 or not isinstance(bindings[0].get_object_template(), u.SkeletalMeshActor):
+        raise RuntimeError('Missing reference face actor template')
     tail = audio[0].get_end_frame() - poses[0].get_end_frame()
     if tail < 0 or tail > 2 or poses[0].get_completion_mode() != u.MovieSceneCompletionMode.KEEP_STATE:
         raise RuntimeError('Expected a held final pose for up to two frames')
@@ -104,6 +107,29 @@ def verify_rehearsal(sequence, wave, clip):
     if sequence.get_playback_start() != 0 or sequence.get_playback_end() != audio[0].get_end_frame():
         raise RuntimeError('Review range must cover the dialogue')
     u.log(f'Nera timing verified: audio {audio[0].get_end_frame()}, face {poses[0].get_end_frame()} at {rate} fps')
+
+
+def reference_face(source):
+    # Component overrides are transient. Keep the graph on a private studio mesh.
+    folder = '/Game/Performances/Nera/Rehearsals'
+    path = folder + '/SK_ReferenceFace'
+    graph = u.load_class(None, '/MetaHumanCharacter/Face/ABP_Face_PostProcess.ABP_Face_PostProcess_C')
+    if not graph:
+        raise RuntimeError('Missing Creator facial post-process graph')
+    if u.EditorAssetLibrary.does_asset_exist(path):
+        mesh = u.load_asset(path)
+        if (not isinstance(mesh, u.SkeletalMesh)
+                or mesh.get_editor_property('skeleton') != source.get_editor_property('skeleton')
+                or mesh.get_editor_property('post_process_anim_blueprint') != graph):
+            raise RuntimeError('Preserve and inspect the existing reference face')
+        return mesh
+    mesh = u.AssetToolsHelpers.get_asset_tools().duplicate_asset('SK_ReferenceFace', folder, source)
+    if not mesh:
+        raise RuntimeError('Cannot prepare the reference face')
+    mesh.set_editor_property('post_process_anim_blueprint', graph)
+    if not u.EditorAssetLibrary.save_loaded_asset(mesh, False):
+        raise RuntimeError('Cannot save the reference face')
+    return mesh
 
 
 def rehearse(take, clip):
@@ -131,7 +157,7 @@ def rehearse(take, clip):
     face_end = math.floor(clip.get_play_length() * 30 + 0.0001)
     if face_end < 1 or not 0 <= end - face_end <= 2:
         raise ValueError('Dialogue and clip boundaries do not match')
-    name = 'Review_' + take.get_name()
+    name = 'RigReview_' + take.get_name()
     folder += '/Rehearsals'
     if u.EditorAssetLibrary.does_asset_exist(folder + '/' + name):
         raise RuntimeError('Preserve the existing rehearsal')
@@ -143,8 +169,16 @@ def rehearse(take, clip):
     audio = sequence.add_track(u.MovieSceneAudioTrack).add_section()
     audio.set_sound(wave)
     audio.set_range(0, end)
-    face = sequence.add_spawnable_from_instance(mesh)
-    if not face.is_valid():
+    # A raw mesh can produce a superficially valid director binding with no actor.
+    actors = u.get_editor_subsystem(u.EditorActorSubsystem)
+    actor = actors.spawn_actor_from_object(reference_face(mesh), u.Vector(), transient=True)
+    if not actor:
+        raise RuntimeError('Cannot spawn the reference actor')
+    try:
+        face = sequence.add_spawnable_from_instance(actor)
+    finally:
+        actors.destroy_actor(actor)
+    if not face.is_valid() or not isinstance(face.get_object_template(), u.SkeletalMeshActor):
         raise RuntimeError('Cannot bind the reference face in Sequencer')
     pose = face.add_track(u.MovieSceneSkeletalAnimationTrack).add_section()
     params = pose.params

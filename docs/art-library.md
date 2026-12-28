@@ -150,7 +150,9 @@ The orchard uses the existing public CommonTree meshes, a shared soil height cal
 
 ### Rehearsing dialogue in Sequencer
 
-Open CharacterStudio in voice mode. Select the saved performance and its matching exported archetype clip together, then run NeraVoice.py. Open the resulting Review sequence in Performances/Nera/Rehearsals. The two tracks share frame zero. This reference mesh provides a timing check only. It lacks the assembled character’s face post-process, materials and wardrobe. Keep all recordings, performance assets and scenes private.
+Open CharacterStudio in voice mode. Select the saved performance and its matching exported archetype clip together, then run NeraVoice.py. Open the resulting RigReview sequence in Performances/Nera/Rehearsals. The two tracks share frame zero. Earlier Review sequences could load without an actor. Generate RigReview from the same take and clip, preserving those earlier sequences.
+
+The studio keeps a private SK_ReferenceFace copy with Creator’s ABP_Face_PostProcess assigned on the mesh. Unreal discards the component override when saving. The script creates a temporary skeletal mesh actor for Sequencer to copy, then removes it. Inspect the actual binding after reopening the sequence. The archetype can test facial movement before Creator Core Data is installed. Nera’s final proportions, materials and wardrobe require a second review. Keep all recordings, performance assets and scenes private.
 
 For a full fitting, select the performance and the reviewed BP_Nera together instead. This invokes the engine’s MetaHuman Performance exporter with the original audio and an editable Control Rig. The scene goes under Performances/Nera/Scenes. The script leaves head movement to the body. Frame the actor in the actual scene, check lip seals at normal speed and then advance one frame at a time. Inspect eyelids, teeth, cheeks and the neck seam from both the conversation camera and the gameplay camera. Record the result before enabling the actor. An existing destination stops the export.
 
@@ -185,3 +187,7 @@ The gunwale spans 11 m. Across each half of the boat its width falls with the 2.
 The coral and lagoon fish are original work. Run [ShoreFish.mjs](../Tools/ShoreFish.mjs) from an empty /tmp/BellwaterFish directory using the same glTF tools as the wedding cloths. Run [FishImport.py](../Tools/FishImport.py) in the Unreal editor with Python and Editor Scripting Utilities enabled. The script imports a 2,008-triangle mesh with its origin at the mouth, two woven textures and the cloth graphs from VowMaterial.py. Leave the mouth at V zero so the hoop stays pinned while the tail moves.
 
 The net uses two instanced mesh components for seven fish. [NetMending.inl](../Source/Shardverse/NetMending.inl) places the hoops from the same terrain heights and sag as the wedding net. Inspect the tips in motion and check the edge-on view if the fabric displacement changes. Only the winding post needs new collision on the server.
+
+### BellWatch facial direction
+
+After generating RigReview_MH_BellWatch, run [BellWatch.py](../Tools/CharacterStudio/BellWatch.py) in CharacterStudio. This is an authored beat for the private 118-frame take. It duplicates the clip and sequence before shaping both eye blinks at frames 82–91. It refuses existing destinations. Open BellWatch_Directed in Performances/Nera/Rehearsals and compare against RigReview at normal speed. Look for lid contact, eye penetration, distracting symmetry and timing against the spoken line. The directed animation lives in the duplicate clip. Re-exporting the raw performance to a Control Rig will omit this edit.

@@ -194,3 +194,11 @@ The independent review flagged replacement of the old save, stale dialogue and p
 Verified on UE 5.9 on the M4 Pro Mac mini. The loopback mend test passed both failures, a second client finishing the first client's work, both restart points and preservation of invalid history. The dry and flood story tests passed with late joins and a restart. The final counter dressing uses client batches and was added after the story run. The Balanced survey counted at least 320 new silk pixels per fish. The old camera hid the reel behind the player. The current views offset both prompts and show Nessa by the winding gear. Her placeholder idle pose does not manipulate the crank.
 
 The tracked export passed clearance and all seven Economy views with at least 286 new dyed pixels per fish. The earlier empty counter now holds the mender’s yarn and bound fabric.
+
+### Nera • reference face playback
+
+The earlier timing check missed an empty actor binding. The original Review sequence loaded both tracks and returned no actor at frame zero. The animation reviewer also identified the transient component override. RigReview uses a skeletal actor template and a private mesh with the serialized Creator post-process class. The earlier sequence is retained for comparison.
+
+Run [NeraRehearsal.py](../Tests/NeraRehearsal.py) via -ExecutePythonScript in an isolated CharacterStudio editor with the private RigReview and BellWatch_Directed fixtures. The test temporarily limits each spawn section in memory and seeks outside it before sampling each frame. This avoids stale component poses in an unattended editor. Check the log for the final regression marker. This Mac editor can return success even if Python fails.
+
+M4 Pro, UE 5.9, NullRHI. The two reference sequences each evaluated 116 poses. Jaw control values matched 114 source key times within 0.001. The lip bone separation varied by 17.32 mm in both takes. Left and right B2 lid separation varied by 10.46 and 10.76 mm in the directed take. These are joint measurements. Visible eyelid contact, continuous playback with sound, the held tail, final face and gameplay remain unverified. Creator Core Data was absent. No private Epic asset or recording ships with these checks.
